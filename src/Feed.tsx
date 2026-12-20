@@ -64,7 +64,8 @@ export function LabRows({v}:{v:number}){
  {data.prior&&<section><b>추가 학습이 문장 판별에 도움이 됐을까?</b><p>기존 영화 리뷰 30건으로 분류층만 추가 학습했습니다. 가림 임계값은 0.40입니다. 아래는 RAG를 제외한 비교입니다.</p>
  {['inception','ko'].map((k,i)=><div key={k}><b>{i?'한국어 리뷰 48건':'인셉션 66개 단위'}</b>{['baseline','adapted'].map((field,j)=>{const m=data.prior[k][field];return <p key={field}>{j?'추가 학습':'기존 모델'}　탐지 {m.tp}/{m.positive} · 과잉 가림 {m.detected-m.tp} · F1 {m.f1.toFixed(3)}</p>})}</div>)}
  <p>리뷰 전체에 붙인 라벨로 학습해도 문장 단위 탐지가 개선되지 않았습니다. 기존 모델을 기본으로 유지했습니다.</p></section>}
- {data.cross&&['previous_ko','new_ko'].map(key=>data.cross[key]&&<section key={key}><b>{key==='previous_ko'?'기존 한국어 평가 자료':'신규 한국어 평가 문장'}</b>{['base','english','mixed'].map((k,i)=>{const m=data.cross[key][k];return m&&<p key={k}>{['기존 모델','영어 추가 학습','영어와 한국어 추가 학습'][i]}　평가 {m.n}건 · 탐지 {m.tp}/{m.positive} · 과잉 가림 {m.detected-m.tp} · F1 {m.f1.toFixed(3)}</p>})}<p>문장 단독 판정 · 임계값 0.40 · 검색과 규칙 제외</p></section>)}
- {data.metrics&&<section><b>신규 문장 검수 실험 · 학습 {data.metrics.train}건</b>{['baseline','adapted'].map((k,i)=><p key={k}>{i?'추가 학습':'기존 모델'} · 탐지 {data.metrics[k].tp}/{data.metrics[k].positive} · F1 {data.metrics[k].f1.toFixed(3)}</p>)}</section>}
+ {data.cross?.new_ko?.mixed&&<section><b>영어와 한국어 120문장 검수 결과</b><p>애매 19건을 제외하고 영화별로 나눴어요. 영어 36건과 한국어 33건으로 분류층을 학습하고 영어 17건과 한국어 15건으로 평가했어요. 기존 한국어 48건도 별도로 비교했어요.</p><p>신규 한국어는 사건 표현 규칙에 걸린 문장을 우선 뽑았어요. 혼합 모델은 실험용이며 실제 가림은 기존 모델과 보완 규칙을 사용해요.</p></section>}
+ {data.cross&&['english','previous_ko','new_ko'].map(key=>data.cross[key]&&<section key={key}><b>{key==='english'?'영어 평가 문장':key==='previous_ko'?'기존 한국어 평가 자료':'신규 한국어 평가 문장'}</b>{['base','english','mixed'].map((k,i)=>{const m=data.cross[key][k];return m&&<p key={k}>{['기존 모델','영어 추가 학습','영어와 한국어 추가 학습'][i]}　평가 {m.n}건 · 탐지 {m.tp}/{m.positive} · 과잉 가림 {m.detected-m.tp} · F1 {m.f1.toFixed(3)}</p>})}<p>문장 단독 판정 · 임계값 0.40 · 검색과 규칙 제외</p></section>)}
+ {data.metrics&&!data.cross?.english&&<section><b>신규 문장 검수 실험 · 학습 {data.metrics.train}건</b>{['baseline','adapted'].map((k,i)=><p key={k}>{i?'추가 학습':'기존 모델'} · 탐지 {data.metrics[k].tp}/{data.metrics[k].positive} · F1 {data.metrics[k].f1.toFixed(3)}</p>)}</section>}
  </>
 }
