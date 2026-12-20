@@ -185,3 +185,13 @@ python scripts/offline.py
 Vercel에서 화면과 저장된 리뷰를 제공합니다. 실시간 연결은 로컬 추론 서버와 deploy/live.py를 함께 실행하고 127.0.0.1의 8785번 포트만 임시 터널에 연결합니다. API는 영화 질문과 리뷰 검사만 전달하고 나머지 경로는 상태 확인을 제외하고 차단합니다. 입력은 추론 서버로 전송되므로 개인정보를 입력하지 마세요.
 
 혼합 학습 후 python scripts/refresh_ko.py로 로컬 한국어 리뷰 점수를 다시 계산합니다. 새 터널 주소를 .local/live-url.txt에 저장한 뒤 npm run build와 python scripts/public_build.py를 실행하고 .local/public을 다시 배포합니다. 노트북이 절전 상태이거나 터널이 중단되면 저장된 시연만 이용할 수 있습니다. 오프라인 HTML에는 터널 주소를 넣지 않습니다.
+
+### 노트북 없이 실행하는 ZeroGPU 배포 절차
+
+이 절차는 클라우드 전환용입니다. 계정 자격과 무료 GPU 할당량은 [ZeroGPU 안내](https://huggingface.co/docs/hub/spaces-zerogpu)를 확인하세요. 대기열과 일일 이용 한도가 있어 항상 즉시 응답한다고 보장할 수 없습니다.
+
+1. 로컬 학습 결과와 가중치를 준비하고 CineVeil-login.cmd로 로그인합니다. python deploy/publish_zero.py는 무료 Gradio Space와 비공개 모델 저장소를 생성하고 모델만 업로드합니다. 검수 CSV나 로그인 토큰을 커밋하지 않습니다.
+2. 비공개 모델 저장소만 읽을 수 있는 별도 토큰을 Space 설정의 CINEVEIL_MODEL_READ 비밀값으로 등록합니다. 쓰기 토큰은 Space에 등록하지 않습니다.
+3. python deploy/publish_zero.py --code를 실행합니다. python deploy/publish_zero.py --status로 상태를 확인합니다.
+4. python scripts/verify_cloud.py에서 실제 영화 질문, 혼합 모델 추론과 Qwen3 검색을 검증합니다. 성공해야 .local/cloud-url.txt가 생성됩니다.
+5. npm run build와 python scripts/public_build.py를 실행하고 .local/public의 최신 정적 파일을 Vercel에 배포합니다. 클라우드 주소가 있으면 임시 터널보다 우선합니다.

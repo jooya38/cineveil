@@ -58,7 +58,7 @@ def analyze(text,feed=False):
         for i in range(0,len(inputs),6):
             batch=inputs[i:i+6]
             tokens=tok(batch,padding=True,truncation=True,max_length=256,return_tensors='pt')
-            hidden=m.roberta(**tokens).last_hidden_state
+            hidden=m.roberta(**tokens.to(m.device)).last_hidden_state
             scores.update(zip(batch,m.classifier(hidden).softmax(-1)[:,1].tolist()))
             if use_ko:mixed.update(zip(batch,mixed_head()(hidden).softmax(-1)[:,1].tolist()))
             if head is not None:

@@ -28,10 +28,11 @@ def embed(texts):
     with torch.inference_mode():
         for start in range(0,len(texts),12):
             data=tok(texts[start:start+12],padding=True,truncation=True,max_length=128,return_tensors='pt')
+            data=data.to(net.device)
             vec=net(**data).last_hidden_state
             mask=data.attention_mask.unsqueeze(-1)
             out.append(torch.nn.functional.normalize((vec*mask).sum(1),dim=1))
-    return torch.cat(out)
+    return torch.cat(out).cpu()
 
 @lru_cache(maxsize=12)
 def index(mid,plot):

@@ -1,5 +1,26 @@
 // Public demo with an optional, restricted inference gateway.
 const liveEndpoint=''
+const cloud=liveEndpoint.endsWith('.hf.space')
+async function inferCloud(path,options){
+ const signal=AbortSignal.timeout(180000)
+ const payload={...JSON.parse(options.body),task:path.split('/').pop()}
+ const api=liveEndpoint+'/gradio_api/call/cineveil'
+ const post=await original(api,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({data:[JSON.stringify(payload)]}),credentials:'omit',signal})
+ if(!post.ok)return post
+ const {event_id}=await post.json()
+ if(!event_id)throw Error('Missing Gradio request ID')
+ const stream=await original(api+'/'+encodeURIComponent(event_id),{signal,credentials:'omit'})
+ if(!stream.ok)return stream
+ const messages=(await stream.text()).split(/\r?\n\r?\n/)
+ for(const block of messages){
+  if(!/^event: *complete/m.test(block))continue
+  const line=block.match(/^data: *(.*)$/m)
+  const [result]=JSON.parse(line[1])
+  if(!result||(!result.sentences&&!result.answer&&!result.error))throw Error('Unexpected response')
+  return new Response(JSON.stringify(result),{headers:{'Content-Type':'application/json'}})
+ }
+ throw Error('No inference result')
+}
 function liveStatus(msg){
  const el=document.getElementById('live-status')
  if(el)el.textContent=msg
@@ -7,8 +28,11 @@ function liveStatus(msg){
 const offlineNote='저장된 시연 · 리뷰 324건과 인셉션 예문 3개를 이용할 수 있어요. 실시간 서버 연결이 필요해요.'
 if(liveEndpoint)window.addEventListener('DOMContentLoaded',async()=>{
  try{
-  const r=await original(liveEndpoint+'/health',{signal:AbortSignal.timeout(6000)})
-  if(!r.ok||!(await r.json()).live)throw Error()
+  if(cloud)liveStatus('클라우드 연결 중 · 첫 실행은 서버가 깨어날 때까지 기다려 주세요. 개인정보를 입력하지 마세요.')
+  const r=await original(liveEndpoint+(cloud?'/config':'/health'),{signal:AbortSignal.timeout(6000)})
+  if(!r.ok)throw Error()
+  const info=await r.json()
+  if(cloud?!info.dependencies?.some(x=>x.api_name==='cineveil'):!info.live)throw Error()
   liveStatus('실시간 서버 연결됨 · 리뷰 검사와 영화 질문을 서버로 보내요. 개인정보를 입력하지 마세요. 리뷰 목록은 사전 분석 결과예요.')
  }catch{liveStatus(offlineNote)}
 })
@@ -31,13 +55,20 @@ window.fetch=async function(input,options={}){
  const {id,q,spoilers,skip=[]}=JSON.parse(options.body)
  if(liveEndpoint&&['/api/analyze','/api/ask'].includes(url.pathname)){
   try{
-   const r=await original(liveEndpoint+url.pathname,{...options,signal:AbortSignal.timeout(100000),credentials:'omit',referrerPolicy:'no-referrer'})
+   if(cloud)liveStatus('무료 클라우드에서 처리 중 · GPU 대기열에 따라 시간이 걸릴 수 있어요.')
+   const r=cloud?await inferCloud(url.pathname,options):await original(liveEndpoint+url.pathname,{...options,signal:AbortSignal.timeout(100000),credentials:'omit',referrerPolicy:'no-referrer'})
    if(r.status===429)return send({error:'요청이 몰렸어요. 잠시 뒤 다시 검사해 주세요.',answer:'요청이 몰렸어요. 잠시 뒤 다시 질문해 주세요.'})
    if(!r.ok)throw Error()
    const result=await r.json()
-   liveStatus('실시간 처리 · 리뷰 검사와 영화 질문을 서버로 보내요. 개인정보를 입력하지 마세요. 리뷰 목록은 사전 분석 결과예요.')
+   liveStatus(cloud?'클라우드 실시간 처리 완료 · 리뷰 목록은 사전 분석 결과예요. 개인정보를 입력하지 마세요.':'실시간 처리 · 리뷰 검사와 영화 질문을 서버로 보내요. 개인정보를 입력하지 마세요. 리뷰 목록은 사전 분석 결과예요.')
    return send(result)
-  }catch{liveStatus(offlineNote)}
+  }catch{
+   liveStatus(offlineNote)
+   if(cloud&&!(url.pathname==='/api/analyze'&&id==='tt1375666'&&Object.hasOwn(examples,q))){
+    const msg='클라우드 응답이 없어요. 서버 준비 또는 무료 사용량 제한일 수 있어요. 잠시 뒤 다시 시도해 주세요.'
+    return send({error:msg,answer:msg})
+   }
+  }
  }
  if(url.pathname==='/api/analyze')return send(id==='tt1375666'&&Object.hasOwn(examples,q)?examples[q]:{error:'실시간 서버에 연결하지 못했어요. 다시 시도하거나 인셉션 예문을 선택해 주세요.'})
  const film=rows.find(x=>x.imdb_id===id)
