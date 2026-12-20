@@ -1,3 +1,4 @@
+import Review from './Review'
 import {useState} from 'react'
 import media from './media.json'
 import Art from './Art'
@@ -19,11 +20,11 @@ export function Assistant({id}:{id:string}){
  finally{wait(false)}
  }
  return <section className="ask"><div className="options">{['영화 질문','리뷰 검사'].map((t,i)=><button key={t} disabled={busy} aria-pressed={review===!!i} onClick={()=>{mode(!!i);set('');show({})}}>{t}</button>)}</div>
- {!review&&<label><input type="checkbox" disabled={busy} checked={spoilers} onChange={e=>{allow(e.target.checked);show({})}}/> 전체 줄거리 검색 허용 · 스포일러 포함</label>}
- <p>{review?'XLM-R · 문장별 진단용 점수 (최대 12문장)':'Qwen3 · '+(spoilers?'영어 줄거리 어휘 검색':'제목, 연도, 감독, 장르만 검색')}</p>
- <textarea disabled={busy} maxLength={review?2000:300} placeholder={review?'리뷰를 입력하세요':'이 영화의 감독은 누구야?'} value={q} onChange={e=>set(e.target.value)}/>
- <button className="primary" disabled={!q.trim()||busy} onClick={ask}>{busy?'분석 중…':review?'검사하기':'질문하기'}</button>
+ {review?<Review compact/>:<><label><input type="checkbox" disabled={busy} checked={spoilers} onChange={e=>{allow(e.target.checked);show({})}}/> 전체 줄거리 검색 허용 · 스포일러 포함</label>
+ <p>{'Qwen3 · '+(spoilers?'영어 줄거리 어휘 검색':'제목, 연도, 감독, 장르만 검색')}</p>
+ <textarea disabled={busy} maxLength={300} placeholder={'이 영화의 감독은 누구야?'} value={q} onChange={e=>set(e.target.value)}/>
+ <button className="primary" disabled={!q.trim()||busy} onClick={ask}>{busy?'분석 중…':'질문하기'}</button>
  <p aria-live="polite">{result.error||result.answer}</p>
  {result.evidence&&<details open><summary>검색 근거 · {id}</summary>{result.evidence.map((s,i)=><p key={i}>{s}</p>)}</details>}
- {result.sentences?.map((s,i)=><p key={i}>{s.score.toFixed(3)}　{s.text}</p>)}</section>
+ </>}</section>
 }

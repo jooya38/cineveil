@@ -5,7 +5,7 @@ with sync_playwright() as p:
     browser=p.chromium.launch(channel='msedge',headless=True)
     for w in [1440,390]:
         page=browser.new_page(viewport={'width':w,'height':950})
-        page.goto('http://127.0.0.1:8766/')
+        page.goto('http://127.0.0.1:8767/')
         page.locator('.posters button').first.wait_for()
         def shot(name):
             assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')

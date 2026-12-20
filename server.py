@@ -26,10 +26,23 @@ def model(kind):
 def analyze(text):
     import torch
     tok,m=model('xlmr_spoiler')
-    chunks=re.split(r'(?<=[.!?。])\s+',text.strip())[:12]
+    if not text.strip() or len(text)>2000:
+        return {'error':'1~2,000자 이내로 입력해 주세요.'}
+    chunks=[s.strip() for s in re.split(r'\n+|(?<=[.!?。！？])\s+|(?<=[.!?。！？])(?=[가-힣])',text.strip()) if s.strip()]
+    if len(chunks)>12:
+        return {'error':'문장이 12개를 넘습니다. 리뷰를 나눠서 검사해 주세요.'}
+    if m.config.id2label.get(1)!='스포일러':
+        raise ValueError('Unexpected label mapping')
+    context=[' '.join(chunks[max(i-1,0):i+2]) for i in range(len(chunks))]
+    inputs=list(dict.fromkeys(chunks+context))
+    scores={}
     with torch.inference_mode():
-        probs=m(**tok(chunks,padding=True,truncation=True,max_length=128,return_tensors='pt')).logits.softmax(-1)[:,1]
-    return {'sentences':[dict(text=x,score=round(float(y),4)) for x,y in zip(chunks,probs)]}
+        for i in range(0,len(inputs),6):
+            batch=inputs[i:i+6]
+            tokens=tok(batch,padding=True,truncation=True,max_length=256,return_tensors='pt')
+            scores.update(zip(batch,m(**tokens).logits.softmax(-1)[:,1].tolist()))
+    return {'sentences':[dict(text=x,score=scores[x],context=scores[c],truncated=len(tok(x,verbose=False).input_ids)>256,
+                            contextTruncated=len(tok(c,verbose=False).input_ids)>256) for x,c in zip(chunks,context)]}
 
 def answer(req):
     import torch
@@ -75,10 +88,10 @@ class Handler(SimpleHTTPRequestHandler):
         if self.path not in ('/api/analyze','/api/ask') or self.headers.get_content_type()!='application/json':return self.send_error(400)
         try:
             req=json.loads(self.rfile.read(min(10000,int(self.headers.get('Content-Length',0)))))
-            with lock: res=answer(req) if self.path.endswith('ask') else analyze(req['q'][:2000])
+            with lock: res=answer(req) if self.path.endswith('ask') else analyze(req['q'])
             self.send_json(res)
         except FileNotFoundError:self.send_json({'error':'로컬 모델 파일을 확인해 주세요.'},503)
         except Exception as e:
             print(type(e),str(e)[:250],flush=True)
             self.send_json({'error':'분석을 완료하지 못했습니다.'},500)
-if __name__=='__main__':ThreadingHTTPServer(('127.0.0.1',8766),Handler).serve_forever()
+if __name__=='__main__':ThreadingHTTPServer(('127.0.0.1',8767),Handler).serve_forever()

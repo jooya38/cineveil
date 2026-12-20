@@ -1,3 +1,4 @@
+import Review from './Review'
 import React,{useState,useRef} from 'react'
 import {createRoot} from 'react-dom/client'
 import {Bookmark,Search,ArrowUpRight,X,FlaskConical,ArrowRight} from 'lucide-react'
@@ -50,8 +51,8 @@ function App(){
   return ()=>{ctrl.abort();clearTimeout(timer)}
  },[q,page])
  const list=movies.filter(f=>page==='내 영화'?ids.includes(f.imdb_id):norm([f.title,f.year,f.imdb_id,...(picks[featured.indexOf(f)]||[])].join(' ')).includes(norm(q))).concat(extra.filter(a=>!movies.some(b=>b.imdb_id===a.imdb_id)))
- return <><header><button className="logo" onClick={()=>{go('탐색');query('')}}>Cine<span>Veil</span></button><nav>{['탐색','내 영화','LAB'].map(t=><button key={t} aria-pressed={t===page} onClick={()=>go(t)}>{t==='LAB'&&<FlaskConical size={16}/>}{t}</button>)}</nav></header>
- {page==='LAB'?<Lab/>:<>
+ return <><header><button className="logo" onClick={()=>{go('탐색');query('')}}>Cine<span>Veil</span></button><nav>{['탐색','내 영화',...(online?['리뷰 검사']:[]),'LAB'].map(t=><button key={t} aria-pressed={t===page} onClick={()=>go(t)}>{t==='LAB'&&<FlaskConical size={16}/>}{t}</button>)}</nav></header>
+ {page==='리뷰 검사'?<main className='lab'><Review/></main>:page==='LAB'?<Lab/>:<>
  {page==='탐색'&&<div className="hero"><ImageFilm wide id={featured[0].imdb_id}/><div className="copy"><small>CINEVEIL　 /　 FEATURED FILM</small><h1>인셉션</h1><p>INCEPTION　 ·　 2010</p>
  <button className="primary" onClick={()=>open(featured[0])}>작품 보기</button><button className="link" onClick={()=>go('LAB')}>문장 가림 실험 <ArrowUpRight size={18}/></button><button className="save" aria-label="인셉션 찜" aria-pressed={ids.includes(featured[0].imdb_id)} onClick={()=>toggle(featured[0].imdb_id)}><Bookmark size={19}/></button></div></div>}
  <main>{page==='탐색'&&<div className="search"><Search/><input type="search" value={q} onChange={e=>query(e.target.value)} placeholder="영화 제목, 연도 또는 IMDb ID 검색" aria-label="영화 검색"/></div>}
