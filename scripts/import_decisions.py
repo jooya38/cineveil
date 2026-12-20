@@ -1,7 +1,7 @@
 """Import exported decisions after matching stable IDs and original text."""
 from pathlib import Path
 import json,sys,csv
-root=Path('.local')
+root=Path('.local/ko' if '--ko' in sys.argv else '.local')
 rows={x['id']:x for x in json.loads((root/'queue.json').read_text('utf8'))}
 dest=root/'decisions.json'
 records=json.loads(dest.read_text('utf8')) if dest.exists() else {}

@@ -84,6 +84,38 @@ def split(part):
     print(part,len(keep),Counter(y.tolist()))
     if len(set(y.tolist()))<2:raise SystemExit('Need both classes for '+part)
     return torch.stack([features[r['id']] for r in keep]),y
+if '--cross' in sys.argv:
+    import csv
+    from korean import risk
+    with (Path.home()/'Downloads/korean_labeled.csv').open(encoding='utf-8-sig') as f:old=list(csv.DictReader(f))
+    assert {r['label'] for r in old}=={'0','1'}
+    xx=encode([r['text'] for r in old])
+    yy=torch.tensor([int(r['label']) for r in old])
+    english=deepcopy(net.classifier).eval()
+    english.load_state_dict(load_file(root/'adapted_head.safetensors'))
+    heads={'base':net.classifier,'english':english}
+    tests={'english':split('test'),'previous_ko':(xx,yy)}
+    kd=root/'ko'
+    if (kd/'decisions.json').exists():
+        k=json.loads((kd/'decisions.json').read_text('utf8'))
+        q=json.loads((kd/'queue.json').read_text('utf8'))
+        assert len(k)==len(q)==60 and all(k[r['id']]['label'] in ('스포','안전','애매') for r in q)
+        features.update(dict(zip([r['id'] for r in q],encode([r['text'] for r in q]))))
+        rows+=q
+        labels.update(k)
+        assert not groups('train') & groups('test')
+        assert not {r['text'] for r in old}&{r['text'] for r in q}
+        heads['mixed']=fit(*split('train'))
+        save_file(heads['mixed'].state_dict(),kd/'mixed.safetensors')
+        rows=q
+        tests['new_ko']=split('test')
+    report={key:{name:measure(h,*pair) for name,h in heads.items()} for key,pair in tests.items()}
+    with torch.no_grad():
+        pred=(net.classifier(xx).softmax(-1)[:,1]>=.4)|torch.tensor([bool(risk(r['text'])) for r in old])
+    report['rule_check']=dict(detected=int(pred.sum()),tp=int((pred&yy.bool()).sum()))
+    (root/'cross.json').write_text(json.dumps(report,indent=2))
+    print(report)
+    sys.exit()
 x,y=split('train')
 xt,yt=split('test')
 head=fit(x,y)

@@ -96,7 +96,7 @@ class Handler(SimpleHTTPRequestHandler):
         if path=='/api/info':
             return self.send_json(dict(titles=titles(),intro=intro,koCounts={k:len(v) for k,v in ko_feed.items()},counts={k:len(reviews.get(k,[]))+len(ko_feed.get(k,[])) for k in reviews.keys()|ko_feed.keys()}))
         if path=='/api/lab':
-            return self.send_json(dict(rows=load('lab',[]),prior=load('prior_metrics',None),metrics=load('metrics',None)))
+            return self.send_json(dict(rows=load('lab',[]),prior=load('prior_metrics',None),cross=load('cross',None),metrics=load('metrics',None)))
         if path=='/api/reviews':
             mid=args.get('id',[''])[0]
             if args.get('lang')==['ko']:

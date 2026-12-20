@@ -152,3 +152,18 @@ python scripts/offline.py
 [네이버 영화 140자평 말뭉치](https://github.com/drexly/movie140reviewcorpus/tree/be2f83388625ffbc34110a7c185ee95ddc5aac1d)의 작품 번호별 원문 9편과 [기생충 네이버 감성분석 자료](https://github.com/SeonminKim1/pj-sentiment-analysis)의 원문을 사용했습니다. 영어 리뷰 번역이나 생성문은 포함하지 않았습니다. 파일 순서대로 길이와 중복 등을 검사한 표본이어서 전체 관객 의견을 대표하지 않습니다.
 
 각 raw 파일을 .local/{네이버 영화 번호}.txt로, helminth_movie_test2.txt를 .local/parasite.txt로 저장한 뒤 python scripts/ko_feed.py를 실행합니다. 기존 결과가 있으면 작품별로 재사용합니다. 한국어 리뷰는 XLM-R 문장 점수와 사건·관계 노출 표현 규칙으로 미리 가립니다. 작품별 예시에서 보완한 규칙이 포함돼 있어 독립 평가 자료로 쓰지 않습니다. 영화 검색 근거를 사용하는 실시간 리뷰 검사와 구분합니다.
+
+### 60문장 검수 후 분류층 추가 학습
+
+영어 검수 60건 중 안전 47건, 스포 6건, 애매 7건입니다. 애매한 7건을 제외하고 작품별로 학습 36건과 평가 17건을 분리했습니다. XLM-R 인코더를 고정하고 분류층을 AdamW로 5에포크 학습했습니다. 아래는 검색과 규칙 없이 임계값 0.40으로 판정한 결과입니다.
+
+| 평가 자료 | 기존 모델 정탐 | 영어 추가 학습 정탐 | 기존 F1 | 영어 추가 학습 F1 |
+| --- | ---: | ---: | ---: | ---: |
+| 영어 17문장 | 1/3 | 1/3 | 0.500 | 0.500 |
+| 기존 한국어 48건 | 0/14 | 1/14 | 0.000 | 0.133 |
+
+한국어에서 한 건을 더 탐지했습니다. 여전히 13건을 놓쳐 기존 모델을 기본으로 유지했습니다. 공개 LAB은 미리 계산한 결과를 보여 줍니다.
+
+검수 데이터와 가중치는 로컬에 따로 보관합니다. 원본 큐와 임베딩 캐시를 준비한 뒤 영어 검수 CSV는 python scripts/import_decisions.py 파일경로 로 가져옵니다. python tune.py 로 영어 분류층을 학습하고 python tune.py --cross 로 비교합니다. 기존 한국어 평가에는 다운로드 폴더의 korean_labeled.csv를 사용합니다.
+
+별도 한국어 검수는 python scripts/ko_queue.py 로 큐를 한 번 만들고 python label_server.py --ko 로 시작합니다. 작품마다 규칙에 걸린 문장을 우선해 6개씩 뽑으므로 전체 리뷰의 스포 비율을 추정할 수 없습니다. 검수 CSV를 python scripts/import_decisions.py 파일경로 --ko 로 가져오고 python tune.py --cross 를 다시 실행하면 혼합 학습을 비교합니다.
