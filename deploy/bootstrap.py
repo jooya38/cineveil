@@ -13,5 +13,6 @@ if sys.argv[1]=='public':
     subprocess.run([sys.executable,'scripts/catalog.py',csv],check=True)
 else:
     get(os.environ['CINEVEIL_MODEL_REPO'],'xlmr_spoiler',core,os.environ['CINEVEIL_MODEL_READ'])
+    get(os.environ['CINEVEIL_MODEL_REPO'],'',['ko.json','lab.json','prior_metrics.json','prior_head.safetensors','reviews.json'],os.environ['CINEVEIL_MODEL_READ'])
     if os.getenv('CINEVEIL_USE_HEAD')=='1':
         get(os.environ['CINEVEIL_MODEL_REPO'],'',['adapted_head.safetensors'],os.environ['CINEVEIL_MODEL_READ'])

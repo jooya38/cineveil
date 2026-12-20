@@ -15,7 +15,7 @@ with sync_playwright() as p:
         shot('home')
         page.locator('input[type=search]').fill('기생충')
         page.locator('.row').first.click()
-        page.get_by_text('내 영화에 담기').click()
+        page.get_by_text('찜하기').click()
         page.keyboard.press('Escape')
         page.reload()
         page.get_by_text('내 영화',exact=True).click()

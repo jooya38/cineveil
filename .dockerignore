@@ -11,3 +11,6 @@
 !scripts/catalog.py
 !deploy/
 !deploy/bootstrap.py
+
+!korean.py
+!conversation.py

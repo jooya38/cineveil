@@ -43,6 +43,26 @@ def measure(head,x,y):
                 recall=tp/max(1,int(y.sum())),precision=tp/max(1,int(pred.sum())),
                 f1=2*tp/max(1,int(pred.sum()+y.sum())))
 cache=root/'features.safetensors'
+if '--prior-reviews' in sys.argv:
+    import csv
+    def records(name):
+        with (Path.home()/'Downloads'/name).open(encoding='utf-8-sig') as f:
+            return list(csv.DictReader(f))
+    train=records('label_check_filled.csv')
+    mask=records('mask_check_filled.csv')
+    korean=records('korean_labeled.csv')
+    assert not {r['title'] for r in train} & {r['영화'] for r in mask}
+    assert all(r['내_판단'] in ('안전','스포') for r in train)
+    head=fit(encode([r['review_text'] for r in train]),torch.tensor([int(r['내_판단']=='스포') for r in train]))
+    report={'train':len(train),'source':'label_check_filled.csv','threshold':.4}
+    for key,examples,field in [('inception',mask,'문장'),('ko',korean,'text')]:
+        x=encode([r[field] for r in examples])
+        y=torch.tensor([int(r.get('내_판단',r.get('label')) in ('스포','1')) for r in examples])
+        report[key]={'baseline':measure(net.classifier,x,y),'adapted':measure(head,x,y)}
+    save_file(head.state_dict(),root/'prior_head.safetensors')
+    (root/'prior_metrics.json').write_text(json.dumps(report,indent=2))
+    print(report)
+    sys.exit()
 if '--prepare' in sys.argv:
     X=encode([r['text'] for r in rows])
     save_file({r['id']:x.clone() for r,x in zip(rows,X)},cache)

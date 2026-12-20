@@ -6,7 +6,7 @@ with sync_playwright() as pw:
         p.set_default_timeout(60000)
         p.goto('http://127.0.0.1:8767/',wait_until='domcontentloaded')
         def click(s):p.get_by_role('button',name=s,exact=True).click()
-        click('리뷰 검사')
+        p.locator('header').get_by_text('리뷰 검사').click()
         click('인셉션 근거 비교 예문 · 사건 포함')
         click('검사하기')
         p.locator('.sentence').first.wait_for()
@@ -18,7 +18,8 @@ with sync_playwright() as pw:
         click('XLM-R + RAG')
         assert p.locator('.veil').count()==1
         click('탐색')
-        click('작품 보기 · AI 대화')
+        click('작품 보기')
+        click('영화 대화')
         click('비슷한 영화 추천')
         p.locator('.rec').first.wait_for()
         assert p.locator('.rec').count()==3
@@ -32,7 +33,7 @@ with sync_playwright() as pw:
         click('결말은 어떻게 돼?')
         p.locator('.chatlog article').wait_for()
         p.locator('.ask input[type=checkbox]').uncheck()
-        assert not p.locator('.chatlog article').count()
+        assert 'Christopher Nolan' in p.locator('.chatlog').inner_text()
         assert p.locator('dialog').evaluate('el=>el.scrollWidth<=el.clientWidth')
         print(width,'passed',flush=True)
         p.close()
