@@ -24,7 +24,7 @@ with sync_playwright() as pw:
         p.locator('.sentence').first.wait_for()
         assert p.locator('.sentence').count()==3
         click('탐색')
-        click('작품 보기')
+        click('작품 보기 · AI 대화')
         p.locator('dialog').get_by_text('리뷰 검사',exact=True).click()
         p.locator('dialog textarea').fill('Hi. '*13)
         click('검사하기')
