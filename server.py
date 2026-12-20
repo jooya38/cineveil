@@ -60,6 +60,7 @@ from pipeline import combine,chat
 from korean import load,search,risk,titles,intro
 from conversation import reply
 reviews=load('reviews',{})
+ko_feed=load('ko_feed',{})
 @lru_cache(maxsize=250)
 def review(mid,i):
     cached=load(f'demo/{mid}-{i}',None)
@@ -93,11 +94,16 @@ class Handler(SimpleHTTPRequestHandler):
         path=urlsplit(self.path).path
         args=parse_qs(urlsplit(self.path).query)
         if path=='/api/info':
-            return self.send_json(dict(titles=titles(),intro=intro,counts={k:len(v) for k,v in reviews.items()}))
+            return self.send_json(dict(titles=titles(),intro=intro,koCounts={k:len(v) for k,v in ko_feed.items()},counts={k:len(reviews.get(k,[]))+len(ko_feed.get(k,[])) for k in reviews.keys()|ko_feed.keys()}))
         if path=='/api/lab':
             return self.send_json(dict(rows=load('lab',[]),prior=load('prior_metrics',None),metrics=load('metrics',None)))
         if path=='/api/reviews':
             mid=args.get('id',[''])[0]
+            if args.get('lang')==['ko']:
+                idx=args.get('i',[''])[0]
+                rows=ko_feed.get(mid,[])
+                if not idx.isdecimal() or len(idx)>6 or int(idx)>=len(rows):return self.send_json([],404)
+                return self.send_json(rows[int(idx)])
             if mid not in reviews:return self.send_json([])
             try:
                 i=int(args.get('i',['0'])[0])

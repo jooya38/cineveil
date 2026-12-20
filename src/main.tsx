@@ -43,7 +43,7 @@ function App(){
  const [page,go]=useState('탐색'),[q,query]=useState(''),[m,select]=useState(featured[0])
  const [ids,save]=useState<string[]>(()=>JSON.parse(localStorage.getItem('cv-list')||'[]'))
  const [tab,view]=useState(0)
- const [info,metadata]=useState<{titles:Record<string,string[]>,counts:Record<string,number>,intro:Record<string,string>}>({titles:{},counts:{},intro:{}})
+ const [info,metadata]=useState<{titles:Record<string,string[]>,koCounts?:Record<string,number>,counts:Record<string,number>,intro:Record<string,string>}>({titles:{},counts:{},intro:{}})
  React.useEffect(()=>{if(online)fetch('/api/info').then(r=>r.json()).then(metadata).catch(()=>{})},[])
  const name=(x:Movie)=>info.titles[x.imdb_id]?.[0]||title(x)
  const [seen,mark]=useState<string[]>(()=>JSON.parse(localStorage.getItem('cv-seen')||'[]'))
@@ -81,7 +81,7 @@ function App(){
  {info.intro[m.imdb_id]&&<p>{info.intro[m.imdb_id]}</p>}
  {meta(m.imdb_id)&&<details key={m.imdb_id}><summary>상세 정보</summary><p>{meta(m.imdb_id).genres?.join(' · ')}　 {meta(m.imdb_id).runtime}<br/>감독　{meta(m.imdb_id).director?.join(', ')}<br/>출연　{meta(m.imdb_id).cast?.join(', ')}</p></details>}
  <nav className="tabs">{['리뷰','영화 대화','리뷰 검사'].map((x,i)=><button key={x} aria-pressed={tab===i} onClick={()=>view(i)}>{x}</button>)}</nav>
- <div key={m.imdb_id}><div hidden={tab!==0}><Feed id={m.imdb_id} count={info.counts[m.imdb_id]||0}/></div>
+ <div key={m.imdb_id}><div hidden={tab!==0}><Feed ko={info.koCounts?.[m.imdb_id]||0} id={m.imdb_id} count={info.counts[m.imdb_id]||0}/></div>
  <div hidden={tab!==1}><Assistant film={m} open={f=>open(f,1)}/></div>
  <div hidden={tab!==2}><Review compact id={m.imdb_id}/></div></div>
  <small>Artwork · Cinemeta / MetaHub</small></dialog>

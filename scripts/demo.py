@@ -9,6 +9,9 @@ base=Path('.local/demo')
 info=json.loads((base/'info.json').read_text('utf8'))
 films=json.loads(Path('src/data.json').read_text('utf8'))['movies']
 counts=Counter(f.stem.split('-')[0] for f in base.glob('tt*.json'))
+ko=load('ko_feed',{})
+info['koCounts']={mid:len(rows) for mid,rows in ko.items()}
+counts.update(info['koCounts'])
 info['counts']=counts
 db=connect()
 ids={r['imdb_id'] for r in films}|set(info['titles'])|set(counts)
@@ -22,7 +25,7 @@ for example in ["The acting was excellent. In the end, the main character dies a
     r=requests.post('http://127.0.0.1:8767/api/analyze',json={'q':example,'id':'tt1375666'},timeout=180)
     r.raise_for_status()
     examples[example]=r.json()
-data=dict(info=info,lab=dict(json.loads((base/'lab.json').read_text('utf8')),rows=load('lab',[])),rows=rows,reviews=reviews,examples=examples,endings=endings)
+data=dict(koFeed=ko,info=info,lab=dict(json.loads((base/'lab.json').read_text('utf8')),rows=load('lab',[])),rows=rows,reviews=reviews,examples=examples,endings=endings)
 (base/'public.json').write_text(json.dumps(data,ensure_ascii=False,separators=(',',':')),encoding='utf8')
 print(len(rows),len(reviews))
 

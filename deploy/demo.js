@@ -10,7 +10,7 @@ window.fetch=async function(input,options={}){
  const send=x=>new Response(JSON.stringify(x),{headers:{'Content-Type':'application/json'}})
  if(url.pathname==='/api/info')return send(info)
  if(url.pathname==='/api/lab')return send(lab)
- if(url.pathname==='/api/reviews')return send(reviews[args.get('id')+'-'+args.get('i')]||[])
+ if(url.pathname==='/api/reviews')return send(args.get('lang')==='ko'?data.koFeed[args.get('id')]?.[args.get('i')]||[]:reviews[args.get('id')+'-'+args.get('i')]||[])
  if(url.pathname==='/api/search'){
   const key=normalize(args.get('q')||'')
   return send(rows.filter(m=>[m.title,m.ko,m.year,m.imdb_id,...(info.titles[m.imdb_id]||[])].some(v=>normalize(v).includes(key))).slice(0,40))

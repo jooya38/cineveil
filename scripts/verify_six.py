@@ -16,6 +16,16 @@ with sync_playwright() as pw:
         assert '제다이의 귀환' in t.locator('dialog h2').inner_text()
         btn('찜하기')
         t.locator('.feed article').first.wait_for()
+        lang=t.get_by_label('리뷰 언어')
+        assert lang.input_value()=='ko'
+        t.locator('.feed article').nth(4).wait_for()
+        btn('리뷰 더 보기')
+        t.locator('.feed article').nth(9).wait_for()
+        lang.select_option('en')
+        t.get_by_text('IMDb 영어 원문',exact=False).first.wait_for()
+        t.locator('.feed article').nth(2).wait_for()
+        lang.select_option('ko')
+        t.locator('.feed .inline').first.wait_for()
         assert t.locator('.inline').count()>0
         btn('스포 보기')
         btn('다시 가리기')

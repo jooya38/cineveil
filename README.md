@@ -11,7 +11,7 @@
 
 [공개 시연 열기](https://cineveil-lab.vercel.app/) · [로컬 실시간 앱](http://127.0.0.1:8767/)
 
-공개 사이트에서는 실제 XLM-R과 영화 검색의 사전 계산 결과로 8편의 리뷰 24건과 인셉션 예문 3개를 시연합니다. 검색과 추천, 영화 정보 대화는 브라우저에서 실행합니다. 임의 입력 모델 추론과 전체 영화 데이터베이스는 로컬 서버를 사용합니다.
+공개 사이트에서는 한국어 리뷰 300건(10편 × 30건), IMDb 영어 리뷰 24건(8편 × 3건)과 인셉션 예문 3개를 시연합니다. 검색과 추천, 영화 정보 대화는 브라우저에서 실행합니다. 임의 입력 모델 추론과 전체 영화 데이터베이스는 로컬 서버를 사용합니다.
 
 1. **제다이의 귀환**을 검색해 리뷰 중간의 **스포 보기**를 열고 다시 닫습니다.
 2. **영화 대화**에서 줄거리와 추천작을 차례로 질문합니다. 작품과 스포일러 허용 설정에 따라 브라우저에 별도 기록이 남습니다.
@@ -146,3 +146,9 @@ python scripts/offline.py
 [Hugging Face Docker Spaces](https://huggingface.co/docs/hub/spaces-sdks-docker) CPU Basic을 기준으로 배포 구성을 작성했습니다. Space 전용 README에는 deploy/SPACE.md를 사용합니다. Dockerfile과 .dockerignore, 빌드에 필요한 소스만 전달합니다. 검수 원본과 가중치가 든 .local, 인증 파일은 업로드하지 않습니다. 저장소 자체가 공개될 수 있으니 검수 도구와 리뷰 원문을 제외합니다.
 
 별도 비공개 모델 저장소에 원본 모델과 토크나이저를 준비하고 Space 변수 CINEVEIL_MODEL_REPO와 해당 저장소만 읽을 수 있는 Secret CINEVEIL_MODEL_READ를 설정합니다. 추가 학습 분류층도 준비된 경우에만 CINEVEIL_USE_HEAD=1을 사용합니다. 원격 빌드와 공개 접속은 별도로 확인해야 합니다.
+
+### 한국어 리뷰 출처와 시연 범위
+
+[네이버 영화 140자평 말뭉치](https://github.com/drexly/movie140reviewcorpus/tree/be2f83388625ffbc34110a7c185ee95ddc5aac1d)의 작품 번호별 원문 9편과 [기생충 네이버 감성분석 자료](https://github.com/SeonminKim1/pj-sentiment-analysis)의 원문을 사용했습니다. 영어 리뷰 번역이나 생성문은 포함하지 않았습니다. 파일 순서대로 길이와 중복 등을 검사한 표본이어서 전체 관객 의견을 대표하지 않습니다.
+
+각 raw 파일을 .local/{네이버 영화 번호}.txt로, helminth_movie_test2.txt를 .local/parasite.txt로 저장한 뒤 python scripts/ko_feed.py를 실행합니다. 기존 결과가 있으면 작품별로 재사용합니다. 한국어 리뷰는 XLM-R 문장 점수와 사건·관계 노출 표현 규칙으로 미리 가립니다. 작품별 예시에서 보완한 규칙이 포함돼 있어 독립 평가 자료로 쓰지 않습니다. 영화 검색 근거를 사용하는 실시간 리뷰 검사와 구분합니다.

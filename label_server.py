@@ -1,6 +1,7 @@
-from http.server import BaseHTTPRequestHandler,HTTPServer
+from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 from pathlib import Path
-import csv,io,json
+import csv,io,json,threading
+lock=threading.Lock()
 root=Path('.local')
 queue=json.loads((root/'queue.json').read_text('utf8'))
 save=root/'decisions.json'
@@ -27,7 +28,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.send('\ufeff'+buf.getvalue(),'text/csv')
         self.send_error(404)
     def do_POST(self):
-        if self.path!='/save' or self.headers.get('Origin')!='http://127.0.0.1:8770' or self.headers.get_content_type()!='application/json':return self.send_error(403)
+        with lock:self.write_decision()
+    def write_decision(self):
+        if self.path!='/save' or self.headers.get('Origin') not in ('http://127.0.0.1:8770','http://localhost:8770') or self.headers.get_content_type()!='application/json':return self.send_error(403)
         d=json.loads(self.rfile.read(min(5000,int(self.headers['Content-Length']))))
         if d['id'] not in {x['id'] for x in queue} or d['label'] not in ('안전','애매','스포'):return self.send_error(400)
         new={**labels,d['id']:d}
@@ -36,4 +39,4 @@ class Handler(BaseHTTPRequestHandler):
         tmp.replace(save)
         labels.update(new)
         self.send('{}')
-HTTPServer(('127.0.0.1',8770),Handler).serve_forever()
+ThreadingHTTPServer(('127.0.0.1',8770),Handler).serve_forever()

@@ -9,7 +9,15 @@
 <footer><button id="prev">← 이전</button><small id="status" role="status">판단하면 자동 저장 후 다음 문장으로 이동</small><button id="next">건너뛰기 →</button></footer>
 <details><summary>문장 목록 · 수정하려면 번호 선택</summary><div id="jump"></div></details>
 <script type="module">
-const $=id=>document.getElementById(id),{rows,labels}=await(await fetch('/data')).json(),buttons=[...document.querySelectorAll('nav button')]
+const $=id=>document.getElementById(id),{rows,labels}=window.localQueue||await(await fetch('/data')).json(),buttons=[...document.querySelectorAll('nav button')]
+
+const cache='cineveil-labels-'+rows[0].id
+try{Object.assign(labels,JSON.parse(localStorage.getItem(cache)||'{}'))}catch{}
+document.querySelector('header a').onclick=e=>{
+ const cell=value=>'"'+(/^[=+@-]/.test(value)?"'":"")+value.replaceAll('"','""')+'"'
+ const lines=rows.map(r=>{const a=labels[r.id]||{};return [r.id,r.movie,r.text,a.label||'',a.type||'',a.note||''].map(cell).join(',')})
+ e.currentTarget.href=URL.createObjectURL(new Blob(['\ufeffid,movie,text,label,type,note\r\n'+lines.join('\r\n')],{type:'text/csv;charset=utf-8'}))
+}
 let i=Math.max(0,rows.findIndex(x=>!labels[x.id])),busy=false
 function render(n){
  i=(n+rows.length)%rows.length
@@ -20,13 +28,15 @@ function render(n){
  $('target').textContent=x.text;$('note').value=l.note||'';$('kind').value=l.type||''
  buttons.forEach(b=>b.classList.toggle('selected',b.textContent.slice(2)===l.label))
  $('jump').replaceChildren(...rows.map((r,j)=>{const b=document.createElement('button');b.textContent=j+1;b.className=labels[r.id]?'done':'';b.onclick=()=>!busy&&render(j);return b}))
- if(total===rows.length)$('status').textContent='검수 완료 · 채팅에 완료라고 알려주세요'
+ if(total===rows.length)$('status').textContent='검수 완료 · 위의 CSV 저장을 눌러 백업하세요'
 }
 async function vote(b){
  if(busy)return;busy=true
  const d={id:rows[i].id,label:b.textContent.slice(2),type:$('kind').value,note:$('note').value}
- try{const res=await fetch('/save',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)});if(!res.ok)throw Error()
- labels[d.id]=d;$('status').textContent=(i+1)+'번 '+d.label+' 저장됨'
+ try{let server=false,local=false;try{localStorage.setItem(cache,JSON.stringify({...labels,[d.id]:d}));local=true}catch{}
+ if(!window.localQueue){try{const res=await fetch('/save',{signal:AbortSignal.timeout(3500),...{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)}});server=res.ok}catch{}}
+ if(!server&&!local)throw Error()
+ labels[d.id]=d;$('status').textContent=(i+1)+'번 '+d.label+(server?' 서버 저장됨':' 브라우저 저장됨 · CSV 저장 권장')
  const delta=rows.findIndex((_,j)=>!labels[rows[(i+j+1)%rows.length].id])
  render(delta<0?i:i+delta+1)
  }catch{$('status').textContent='저장 실패 · 다시 눌러주세요'}finally{busy=false}

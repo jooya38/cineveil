@@ -5,15 +5,22 @@ function Inline({text,hidden,tip}:{text:string,hidden:boolean,tip:string}){
  const [show,set]=useState(false)
  return <span title={tip}>{(!hidden||show)&&text}{hidden&&<button className="inline" aria-expanded={show} onClick={()=>set(!show)}>{show?'다시 가리기':'스포 보기'}</button>}{' '}</span>
 }
-export function Feed({id,count}:{id:string,count:number}){
- const [items,store]=useState<Part[][]>([]),[level,change]=useState(1),[amount,more]=useState(2),[error,fail]=useState(false)
+export function Feed({id,count,ko}:{id:string,count:number,ko:number}){
+ const [lang,setLang]=useState('ko')
+ const korean=ko>0&&(lang==='ko'||ko===count)
+ if(!count)return <p>이 작품에 연결된 리뷰가 없어요. 직접 쓴 리뷰는 리뷰 검사에서 분석할 수 있어요.</p>
+ return <><div className="reviewTop"><h3>관객 리뷰 · {count}건</h3><select aria-label="리뷰 언어" value={korean?'ko':'en'} onChange={e=>setLang(e.target.value)}><option value="ko" disabled={!ko}>한국어 ({ko})</option><option value="en" disabled={ko===count}>영어 ({count-ko})</option></select></div>
+ <Reviews key={id+String(korean)} id={id} count={korean?ko:count-ko} korean={korean}/></>
+}
+function Reviews({id,count,korean}:{id:string,count:number,korean:boolean}){
+ const [items,store]=useState<Part[][]>([]),[level,change]=useState(1),[amount,more]=useState(5),[error,fail]=useState(false)
  const limit=[.65,.4,.1][level]
  useEffect(()=>{
   let stop=false;const ctrl=new AbortController()
   async function run(){
    for(let i=items.length;i<Math.min(count,amount);i++){
     try{
-     const res=await fetch('/api/reviews?id='+id+'&i='+i,{signal:ctrl.signal})
+     const res=await fetch('/api/reviews?id='+id+'&i='+i+(korean?'&lang=ko':''),{signal:ctrl.signal})
      if(!res.ok)throw Error()
      const data=await res.json()
      if(!data.length)throw Error()
@@ -25,11 +32,11 @@ export function Feed({id,count}:{id:string,count:number}){
   return ()=>{stop=true;ctrl.abort()}
  },[id,amount,count])
  if(!count)return <p>이 작품은 현재 IMDb 리뷰 표본에 없어요. 직접 쓴 리뷰는 리뷰 검사에서 분석할 수 있어요.</p>
- const hide=(s:Part)=>Boolean(s.rule)||s.score+s.boost>=limit||(level===2&&/twist|ending|spoiler/i.test(s.text))
- return <div className="feed"><div className="reviewTop"><b>IMDb 원문 리뷰 · {count}건</b><select aria-label="보호 강도" value={level} onChange={e=>change(+e.target.value)}><option value={0}>가볍게</option><option value={1}>일반 보호</option><option value={2}>엄격하게</option></select></div>
- <p>임계값 {limit.toFixed(2)} · 엄격 모드는 반전·결말 언급도 가려요. 모델이 놓친 내용이 있을 수 있어요.</p>
+ const hide=(s:Part)=>Boolean(s.rule)||s.score+s.boost>=limit||(level===2&&/twist|ending|spoiler|결말|반전|마지막|결국|스포/i.test(s.text))
+ return <div className="feed"><div className="reviewTop"><b>{korean?'네이버 한국어 원문':'IMDb 영어 원문'} · {count}건</b><select aria-label="보호 강도" value={level} onChange={e=>change(+e.target.value)}><option value={0}>가볍게</option><option value={1}>일반 보호</option><option value={2}>엄격하게</option></select></div>
+ <p>{korean?'XLM-R + 사건 표현 규칙 · ':''}임계값 {limit.toFixed(2)} · 엄격 모드는 반전·결말 언급도 가려요. 모델이 놓친 내용이 있을 수 있어요.</p>
  {items.map((review,i)=><article key={i+'-'+level}><small>리뷰 {i+1}　·　{review.length}문장　·　{review.filter(hide).length}개 가림</small><div>{review.map((s,j)=><Inline key={j} hidden={hide(s)} text={s.text} tip={s.reason+' · '+s.score.toFixed(2)}/>)}</div></article>)}
- {error?<button onClick={()=>{fail(false);more(amount+1)}}>불러오기 실패 · 다시 시도</button>:items.length<Math.min(count,amount)?<p role="status">실제 리뷰를 문장별로 분석하고 있어요…</p>:items.length<count&&<button className="link" onClick={()=>more(amount+2)}>리뷰 더 보기</button>}
+ {error?<button onClick={()=>{fail(false);more(amount+1)}}>불러오기 실패 · 다시 시도</button>:items.length<Math.min(count,amount)?<p role="status">실제 리뷰를 문장별로 분석하고 있어요…</p>:items.length<count&&<button className="link" onClick={()=>more(amount+5)}>리뷰 더 보기</button>}
  </div>
 }
 type LabPart={text:string,group:string,boost:number,adapted:number,reason:string}
