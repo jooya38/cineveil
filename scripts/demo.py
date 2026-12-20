@@ -2,11 +2,12 @@ import sys;sys.path.insert(0,'.')
 from pathlib import Path
 from collections import Counter
 from server import connect
-from korean import title,genre,load
+from korean import title,genre,load,intro
 from conversation import endings
 import json,requests,re
 base=Path('.local/demo')
 info=json.loads((base/'info.json').read_text('utf8'))
+info['intro']=intro
 films=json.loads(Path('src/data.json').read_text('utf8'))['movies']
 counts=Counter(f.stem.split('-')[0] for f in base.glob('tt*.json'))
 ko=load('ko_feed',{})

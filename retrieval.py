@@ -70,20 +70,34 @@ def catalog():
     with connect() as db:
         return [(dict(x),genres(x)) for x in db.execute("select imdb_id,title,year,vote_count,directors,genre from films where genre!='' order by cast(vote_count as int) desc")]
 
+def director_ids(names):
+    return {n.strip().casefold() for n in re.split(r'[,;/&]',names or '') if n.strip().casefold() not in ('','unknown','n/a','none','nan')}
+
+def director_mode(q):
+    s=re.sub(r'\s+','',q.lower())
+    if re.search('다른감독|감독만다른|감독은다르게|감독이아닌|감독이다른|감독은다른|감독이다르|감독말고|감독제외|감독빼고|같은감독이아닌|다른연출|differentdirector|notsamedirector',s):return 'different'
+    if re.search('같은감독|동일감독|감독이같|감독의다른|감독다른작품|samedirector',s):return 'same'
+    return ''
+
 def recommend(row,q,skip):
     g=genres(row)
     tags={'sf':'science fiction','공상과학':'science fiction','액션':'action','스릴러':'thriller','로맨스':'roman','공포':'horror','코미디':'comedy','애니':'animat','우주':'space','판타지':'fantasy','미스터리':'mystery','시간 여행':'time-travel'}
     wanted={v for k,v in tags.items() if k in q.lower() or v in q.lower()}
-    same=bool(re.search('같은 감독|same director|감독의 다른',q,re.I))
+    mode=director_mode(q)
+    original=director_ids(row['directors'])
+    if mode and not original:return []
     def rank():
         for other,h in catalog():
             if other['imdb_id'] in skip or other['imdb_id']==row['imdb_id']:continue
             shared=g & h
-            director=bool(row['directors'] and row['directors']==other['directors'])
-            if (same and not director) or (not shared and not director):continue
-            if wanted and not any(w in other['genre'].lower() for w in wanted):continue
+            candidate=director_ids(other['directors'])
+            director=bool(original & candidate)
+            if mode=='different' and (director or not candidate or not shared):continue
+            if mode=='same' and not director:continue
+            if not shared and not director:continue
+            if wanted and not all(w in other['genre'].lower() for w in wanted):continue
             value=len(shared)/len(g|h)+.42*director+.027*math.log1p(max(0,float(other['vote_count'] or 0)))
-            why=(['같은 감독 · '+row['directors']] if director else [])+sorted(shared)[:3]
+            why=(['같은 감독 · '+row['directors']] if director else ['다른 감독 · '+other['directors']] if mode=='different' else [])+sorted(shared)[:3]
             yield value,dict(other,reason=' / '.join(why))
     from heapq import nlargest
     return [x[1] for x in nlargest(3,rank(),key=lambda pair:pair[0])]

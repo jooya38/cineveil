@@ -28,7 +28,7 @@ def search(db,q):
     fields='imdb_id,title,year,vote_count,directors,genre'
     rows=db.execute(f"select {fields} from films where imdb_id in ({','.join('?' for _ in ids)}) or instr(lower(title),lower(?)) or year=? or imdb_id=? order by cast(vote_count as integer) desc limit 80",ids+[q,q,q])
     return sorted([dict(r,ko=title(r)) for r in rows],key=lambda x:k!=norm(x['ko']))[:40]
-intro={
+full_intro={
 'tt0086190':'반란군은 제국이 새롭게 건설하는 두 번째 죽음의 별에 맞설 계획을 세워요. 한편 루크는 제다이로서 자신의 길을 고민하죠.',
 'tt0076759':'농장에서 살던 루크가 동료들과 힘을 모아 은하계를 위협하는 제국의 거대한 무기에 맞서는 모험이에요.',
 'tt0080684':'제국의 추격을 받는 반란군과 제다이 수련에 나선 루크의 이야기가 교차해요.',
@@ -44,6 +44,23 @@ intro={
 'tt0499549':'해병 출신 제이크가 판도라에서 아바타를 통해 나비족의 세계를 경험해요.',
 'tt0099785':'가족이 크리스마스 여행을 떠난 뒤 혼자 남은 케빈이 집을 노리는 도둑들에게 맞서는 이야기예요.'}
 genres={'drama film':'드라마','action film':'액션','thriller film':'스릴러','adventure film':'모험','fantasy film':'판타지','science fiction film':'SF','romance film':'로맨스','comedy film':'코미디','space opera':'스페이스 오페라','mystery film':'미스터리','crime film':'범죄','black comedy':'블랙 코미디','comedy drama':'코미디 드라마','superhero film':'슈퍼히어로','horror film':'공포','heist film':'범죄','musical film':'뮤지컬'}
+# Reviewed, non-event descriptions. Never expose raw plot text in protected mode.
+premises={
+'tt1375666':('dream-sharing technology','꿈을 공유하는 기술이 존재하는 세계를 배경으로, 꿈과 현실의 경계를 다루는 영화예요.'),
+'tt0816692':('crop blights','농작물과 환경 문제로 인류의 미래가 불투명해진 지구를 배경으로 해요.'),
+'tt6751668':('semi-basement','서울의 반지하에 사는 가족의 일상을 통해 계층 차이를 들여다보는 영화예요.'),
+'tt0076759':('galactic civil war','은하계에서 내전이 벌어지던 시기를 배경으로 한 우주 모험이에요.'),
+'tt0080684':('Imperial fleet','은하 제국과 반란군의 대립을 그리는 스타워즈 시리즈의 한 편이에요.'),
+'tt0086190':('rebel fleet','은하계를 무대로 제국과 반란군의 대립을 그린 우주 모험이에요.'),
+'tt0848228':('extraterrestrial','지구와 외계 세계를 배경으로 여러 영웅이 등장하는 영화예요.'),
+'tt0468569':('Gotham City','고담시를 배경으로 범죄와 정의의 경계를 다루는 영화예요.'),
+'tt0103064':('artificial intelligence','인간과 인공지능이 대립하는 미래를 배경으로 한 SF 영화예요.'),
+'tt0111161':('Shawshank State Prison','쇼생크 교도소를 무대로 자유와 희망을 다루는 영화예요.'),
+'tt0371746':('Stark Industries','스타크 인더스트리의 토니 스타크를 중심으로 펼쳐지는 히어로 영화예요.'),
+'tt3783958':('Los Angeles','로스앤젤레스에서 예술가를 꿈꾸는 사람들의 이야기예요.'),
+'tt0499549':('Pandora','미래의 위성 판도라를 배경으로 한 SF 영화예요.'),
+'tt0099785':('Christmas','크리스마스를 앞둔 맥콜리스터 가족을 그린 코미디예요.')}
+intro={mid:v[1] for mid,v in premises.items()}
 def genre(r):
     return '·'.join(dict.fromkeys(genres[x.strip()] for x in r['genre'].split(',') if x.strip() in genres)) or r['genre'].split(',')[0]
 def reaction(text):

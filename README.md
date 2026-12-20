@@ -195,3 +195,14 @@ python scripts/offline.py
 3. python deploy/publish_zero.py --code를 실행합니다. python deploy/publish_zero.py --status로 상태를 확인합니다.
 4. python scripts/verify_cloud.py에서 실제 영화 질문, 혼합 모델 추론과 Qwen3 검색을 검증합니다. 성공해야 .local/cloud-url.txt가 생성됩니다.
 5. npm run build와 python scripts/public_build.py를 실행하고 .local/public의 최신 정적 파일을 Vercel에 배포합니다. 클라우드 주소가 있으면 임시 터널보다 우선합니다.
+
+### 영화 대화가 사용하는 자료와 답변 범위
+
+영화 리뷰는 스포일러 판별용입니다. 영화 질문에는 [MoviePlotEmbeddingsDataset](https://huggingface.co/datasets/NiklasAbraham/MoviePlotEmbeddingsDataset)의 작품별 줄거리와 감독, 장르, 연도, 별도 영화 메타데이터를 사용합니다. 영화 ID가 일치해야 합니다.
+
+- 다른 감독 추천은 기준 영화와 감독이 한 명이라도 겹치거나 감독 정보가 없는 후보를 제외하고 공통 장르를 확인합니다.
+- 보호 모드에서는 14편에 대해 검수한 배경만 제공합니다. 검색 근거에도 전체 줄거리를 넣지 않습니다.
+- 스포일러를 허용해도 질문에 스포 없이 요청하면 보호 모드를 우선합니다. 확인한 줄거리 소개와 결말, 일부 장면 질문에만 답합니다. 장면 질문은 작품별로 검수한 질문과 원문 표현을 대조하고 Qwen3가 근거를 확인합니다. 클라우드 추론 오류가 발생하면 검수한 표현이 해당 영화에서 정확히 한 문장과 일치할 때만 검수 답변을 제시하고 생성 모델 미사용을 표시합니다.
+- 자료가 부족하거나 지원하지 않는 질문은 유사한 장면으로 대신하지 않습니다. 실제 정보가 있어도 지원 범위 밖이면 답변을 보류할 수 있습니다.
+
+python scripts/test_grounding.py로 자료 연결과 필터를 검사합니다. python scripts/verify_chat.py https://cineveil-lab.vercel.app/ 로 공개 브라우저에서 확인합니다.

@@ -43,57 +43,47 @@ def combine(r,rows,model):
         else:row['reason']='사건 공개 근거 불충분'
     return dict(sentences=rows,film=r['title'],id=r['imdb_id'])
 
-def chat(req,connect,model):
-    q=req['q'].strip()[:300]
-    consent=req.get('spoilers') is True
-    mid=req['id']
-    prev=req.get('previous','')[:200] if consent else ''
-    columns='imdb_id,title,year,directors,genre,vote_count'
+
+# Match both a known question and its movie-specific supporting passage.
+# Never show nearest neighbours on unsupported requests.
+scene_facts={
+'tt1375666':[
+ (r'코브(?:가|는|의)?(?:하는일|직업|무슨일을해|무슨일을하)', 'Cobb extractors corporate espionage', 'corporate espionage', '코브는 꿈을 공유하는 기술을 이용해 다른 사람의 무의식에서 정보를 빼내는 일을 해요.'),
+ (r'(?:코브가)?팽이(?:를|의|는)?(?:왜돌려|왜돌리는거야|용도|역할|뭐에쓰는거야)', 'Cobb totem top test real world','to test if he is indeed in the real world','코브는 자신이 현실에 있는지 확인하기 위해 팽이를 돌려요.'),
+ (r'(?:마지막에)?팽이(?:가|는)?(?:멈춰|멈췄어|멈추나요|쓰러져)','Cobb totem top observe result','chooses not to observe the result','코브가 결과를 지켜보지 않았다고만 나와요. 팽이가 멈췄는지는 이 자료로 확인할 수 없어요.')],
+'tt6751668':[(r'기택(?:이|은|의)?(?:가족은|가족이)?(?:처음에)?어디(?:에|서)?살아','Ki-taek semi-basement flat Seoul','semi-basement flat','기택 가족은 서울의 반지하에 살아요.')],
+'tt0816692':[(r'쿠퍼(?:는|의|가)?(?:처음에)?(?:직업|무슨일을해)','Cooper works as a farmer','works as a farmer','쿠퍼는 전직 NASA 시험 비행사로, 영화 초반에는 농사를 지어요.')]}
+def scene_request(mid,t):
+    return next((x for x in scene_facts.get(mid,[]) if re.fullmatch(x[0]+r'(?:은|는|이|가)?(?:뭐야|뭔가요|알려줘|지|요)?',t)),None)
+
+def verified_passage(mid,t,connect):
+    # Localized, reviewed facts only. No vector-neighbour fallback.
+    fact=scene_request(mid,t)
+    if not fact:return
+    _,_,anchor,answer=fact
     with connect() as db:
-        r=db.execute('select '+columns+' from films where imdb_id=?',(mid,)).fetchone()
-        if not r:return dict(answer='등록되지 않은 영화입니다.')
-        source=[r['title']+' · '+mid]
-        if re.search('추천|비슷|유사|recommend|similar|다른 작품|다른 영화|더 보여',q,re.I):
-            cards=recommend(r,q,set(req.get('skip',[])[:60]))
-            return dict(answer=('장르와 감독, 투표 수를 기준으로 골랐어요.' if cards else '조건에 맞는 다른 영화가 없어요.'),evidence=source+[r['genre'],r['directors']],cards=cards)
-        facts=field_answer(r,q)
-        if facts:return facts
-        if not consent:
-            if re.search('결말|반전|죽|범인|정체|스포|ending|dies|killer',q,re.I):
-                return dict(answer='보호 모드에서는 사건과 결말을 검색하지 않아요.',evidence=source)
-            if re.search('소개|어떤 영화|무슨 영화|요약|about|premise|줄거리',q,re.I):
-                return dict(answer=f"{r['year']} · {r['directors']} · {r['genre']}",evidence=source)
-            return dict(answer='보호 모드에서는 작품 정보와 추천을 제공해요. 사건 질문은 줄거리 검색을 허용해 주세요.',evidence=source)
-        full=db.execute('select imdb_id,plot from films where imdb_id=?',(mid,)).fetchone()
-    follow=bool(prev and re.search('그|왜|이후|다음|그럼|how|why|he |she |then',q,re.I))
-    query=(prev+' ' if follow else '')+q
-    parts,_,_=index(mid,full['plot'])
-    ending=bool(re.search('결말|마지막|ending|the end|final scene',q,re.I))
-    who=bool(re.search('누구|who is|who are',q,re.I))
-    names=re.findall(r'\b[A-Z][a-z]{2,}\b',q)
-    names=[n for n in names if n not in ['What','Who','Where','How','When','Why','The']]
-    names.extend(terms(mid,q))
-    mentions=[s for s in parts if any(re.search(r'\b'+re.escape(n)+r'\b',s,re.I) for n in names)]
-    if ending:
-        excerpts=parts[-3:]
-    elif who and mentions:
-        excerpts=mentions[:2]
-    else:
-        hits=retrieve(full,[query])[0]
-        excerpts=[h['quote'] for h in hits if h['similarity']+.65*h['lexical']>=.34]
-    if not excerpts:return dict(answer='질문과 충분히 가까운 줄거리 근거가 없어요.',evidence=source)
-    import torch
-    tok,m=model('qwen')
-    prompt=json.dumps(dict(question=q,previous=prev if follow else '',evidence=excerpts),ensure_ascii=False)
-    messages=[dict(role='system',content='Answer by copying one short, exact contiguous English quote from the evidence. No commentary. Reply UNKNOWN if unsupported.'),dict(role='user',content=prompt)]
-    inputs=tok.apply_chat_template(messages,add_generation_prompt=True,enable_thinking=False,return_tensors='pt',return_dict=True).to(m.device)
-    with torch.inference_mode():
-        tokens=m.generate(**inputs,do_sample=False,max_new_tokens=56,pad_token_id=tok.eos_token_id)
-    result=tok.decode(tokens[0,inputs.input_ids.shape[1]:],skip_special_tokens=True).strip().strip('"')
-    candidates=excerpts[-1:] if ending else excerpts
-    if len(result)>=12 and any(result in x for x in candidates):
-        answer='원문 인용 · '+result
-    else:
-        answer='생성 답변 대신 관련 원문을 표시합니다. '+candidates[0]
-    return dict(answer=answer,
-                evidence=source+excerpts,generated=True)
+        row=db.execute('select plot from films where imdb_id=?',(mid,)).fetchone()
+    if not row or not row['plot']:return
+    parts=[p.strip() for p in re.split(r'(?<=[.!?])\s+|\n+',row['plot']) if len(p.strip())>12]
+    hits=[(i,p) for i,p in enumerate(parts,1) if anchor in p]
+    if len(hits)!=1:return
+    i,quote=hits[0]
+    return answer,f'영화 줄거리 #{i} · 검수한 표현과 원문 일치 (생성 모델 미사용)',quote
+
+def scene_answer(mid,t,connect,model):
+    fact=scene_request(mid,t)
+    if not fact:return
+    _,query,anchor,answer=fact
+    with connect() as db:
+        row=db.execute('select imdb_id,plot from films where imdb_id=?',(mid,)).fetchone()
+    if not row or not row['plot']:return
+    hits=retrieve(row,[query])[0]
+    for h in hits:
+        if anchor not in h['quote']:continue
+        if choose(model,'Does the evidence directly support this answer to the question? If uncertain, choose B.',dict(question=t,answer=answer,evidence=h['quote']),['Supported','Insufficient evidence'])!=0:return
+        return answer,'영화 줄거리 #'+str(h['position']),h['quote']
+    return None
+
+def chat(req,connect,model):
+    from conversation import reply
+    return reply(req,connect,model,None)

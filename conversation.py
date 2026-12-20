@@ -1,5 +1,5 @@
-from korean import title,intro,genre,genres
-from retrieval import MEDIA,recommend
+from korean import title,intro,full_intro,premises,genre,genres
+from retrieval import MEDIA,recommend,director_mode,director_ids
 import re
 endings={
  'tt1375666':'코브는 현실인지 확인하려고 팽이를 돌리지만 결과를 지켜보지 않고 아이들에게 다가가요. 줄거리만으로는 팽이가 멈췄다고 단정할 수 없어요.',
@@ -9,51 +9,82 @@ endings={
  'tt0816692':'쿠퍼는 나이가 든 머피와 다시 만나요. 이후 타스와 함께 브랜드를 찾아 떠나죠.',
  'tt6751668':'기우는 돈을 벌어 그 집을 사서 아버지를 구하겠다는 편지를 써요. 그 계획이 실제로 이뤄졌다는 뜻은 아니에요.',
  'tt0848228':'토르는 붙잡힌 로키와 테서랙트를 아스가르드로 데려가요.'}
-def reply(req,connect,model,raw):
-    q=req['q'].strip()[:300]
+
+ending_keys={
+ 'tt1375666':'chooses not to observe the result','tt0086190':"cremates Vader's body",
+ 'tt0076759':'Leia awards Luke and Han medals','tt0080684':'robotic prosthesis',
+ 'tt0816692':'Cooper and TARS take a spacecraft','tt6751668':'vowing to earn enough money',
+ 'tt0848228':'Thor transports an imprisoned Loki'}
+def reply(req,connect,model,raw,scene_runner=None):
     mid=req['id']
-    prev=req.get('previous','')[:200]
+    q=req['q'].strip()
     with connect() as db:
         row=db.execute('select imdb_id,title,year,directors,genre,vote_count from films where imdb_id=?',(mid,)).fetchone()
-    if not row:return {'answer':'선택한 작품의 정보를 찾지 못했어요.'}
+    def missing():
+        return {'answer':'이 작품의 자료에서 질문에 직접 답할 근거를 찾지 못했어요. 감독, 장르, 개봉 연도나 작품 소개를 물어보세요.','status':'unverified'}
+    if not row:return missing()
     name=title(row)
-    src=[row['title']+' · '+mid]
+    src=[f"영화 데이터 · {row['title']} · {mid}"]
     meta=MEDIA.get(mid,{})
     def say(text,*facts):
-        return dict(answer=text,evidence=src+list(facts))
-    if re.search('추천|비슷|유사|recommend|similar|다른 작품|다른 영화|더 보여|또 없어',q,re.I):
-        cards=recommend(row,q,set(req.get('skip',[])[:60]))
-        if not cards:return say('현재 조건에 맞는 다른 작품을 찾지 못했어요. 장르 조건을 바꿔 볼까요?')
+        return dict(answer=text,evidence=src+[f for f in facts if f])
+    def norm(t):return re.sub(r'[\s?？!.,《》]+','',t.casefold())
+    t=norm(q)
+    if not t or len(t)>300:return missing()
+    t=re.sub('^(?:그럼|그러면|이번엔|이번에는)','',t)
+    for prefix in [norm(name),norm(row['title']),'이영화','이작품','그영화','그작품','영화']:
+        if prefix and t.startswith(prefix):
+            t=re.sub('^(의|와|과|랑|하고|은|는|에서)','',t[len(prefix):])
+            break
+    safe=bool(re.search('스포(?:일러)?(?:는|가|를)?(?:없이|빼고|금지|말고|하지마)|노스포|결말(?:은|을)?(?:빼고|말고|없이)|nospoilers?',t))
+    consent=req.get('spoilers') is True and not safe
+    t=re.sub('스포(?:일러)?(?:는|가|를)?(?:없이|빼고|금지|말고|하지마)|노스포|결말(?:은|을)?(?:빼고|말고|없이)|nospoilers?','',t)
+    if re.fullmatch('왜추천했어|왜추천했나요|추천이유는|왜비슷해|왜',t) and re.search('추천|비슷',req.get('previous','')):
+        return say('감독 조건을 먼저 적용하고, 공통 장르의 비율과 투표 수를 반영했어요. 각 작품의 근거는 추천 카드에서 볼 수 있어요.',row['genre'],row['directors'])
+    if re.search('감독의다른|같은감독|추천|비슷|유사|다른영화|다른작품|다른감독|감독이다른|더보여|또없어|recommend|similar',t):
+        if re.search('제작비|수상|평점|배우|출연|촬영|국가|개봉|[0-9]{4}|넷플릭스|디즈니|말고는없',t):return missing()
+        prev=req.get('previous','')
+        if t in ('다른영화추천','더보여줘','또없어','더추천해줘') and director_mode(prev):t=('다른감독' if director_mode(prev)=='different' else '같은감독')+'영화추천'
+        # Reject unrecognized constraints rather than silently discarding them.
+        rest=re.sub(r'감독이다르게|감독은다르게|감독만다른|같은감독말고|같은감독제외|같은감독빼고|같은감독이아닌|감독이아닌|다른감독|같은감독|감독이다른|감독은다른|감독이다르지만|감독이같은|감독말고|감독제외|감독빼고|다른연출|감독의다른|감독|다른|비슷한|비슷하게|비슷|유사한|이런|느낌|분위기|장르|영화|작품|추천|찾아|알려|보여|더|또없어|뭐있어|뭐야|뭐가있어|있어|있나요|있을까|부탁해|해줘|줄래|주세요|줘|하나|편|좀|한|중에서|중|으로|로|그럼|이번엔|만|의|은|는|을|를|이|가|과|와|도|고|해|요|sf|공상과학|액션|스릴러|로맨스|공포|코미디|애니메이션|애니|우주|판타지|미스터리|시간여행|differentdirector|samedirector|similar|movies?|recommend','',t)
+        if rest:return missing()
+        mode=director_mode(t)
+        if '감독' in t and not mode:return missing()
+        if mode=='different' and re.search('같은감독(?!이아닌|말고|제외|빼고)|감독이같은',t):return missing()
+        cards=recommend(row,t.replace('시간여행','시간 여행'),set(req.get('skip',[])[:60]))
+        if not cards:return {'answer':'감독과 장르 정보를 확인한 작품 중 요청한 조건을 만족하는 후보가 없어요.','status':'no_match'}
         for c in cards:
             c['ko']=title(c)
             c['reason']=' · '.join(genres.get(s,s) for s in c['reason'].split(' / '))
         first=cards[0]
-        shared=set(row['genre'].split(', '))&set(first['genre'].split(', '))
-        why='감독이 같아서' if row['directors']==first['directors'] and row['directors'] else '장르가 겹쳐서'
-        result=say(f"《{name}》와 {why} 《{first['ko']}》부터 추천해요. 아래에서 작품을 고르면 그 영화에 관해 이어서 이야기할 수 있어요.",row['genre'],row['directors'])
-        return dict(result,cards=cards)
-    if re.search('왜|이유',q) and re.search('추천|비슷',prev):
-        return say('두 영화가 공유하는 장르의 비율과 감독이 같은지, 얼마나 많은 사람이 투표했는지를 반영했어요. 개별 작품의 공통점은 추천 카드에 표시했어요.',row['genre'],row['directors'])
-    if re.search('결말|반전|죽|범인|정체|스포|마지막|ending|dies|killer',q,re.I):
-        if not req.get('spoilers'):return say('지금은 결말을 숨기고 있어요. 사건의 내용까지 궁금하면 위에서 줄거리 검색을 허용해 주세요.')
-        if re.search('결말|마지막|ending',q,re.I) and mid in endings:
-            with connect() as db:
-                plot=db.execute('select plot from films where imdb_id=?',(mid,)).fetchone()[0]
-            return dict(say(endings[mid],plot[-650:]),generated=True)
-    elif re.search('소개|어떤 영화|무슨 영화|요약|about|premise|줄거리|무슨 내용|스토리|어떤 내용',q,re.I):
-        if mid in intro:return say(intro[mid],meta.get('description') or row['title'])
-        return say(f"《{name}》는 {row['year']}년에 나온 {genre(row)} 작품이에요. 스포일러 없이 확인할 수 있는 한국어 줄거리 자료는 아직 없어요.",row['genre'])
-    else:
-        info=[]
-        if re.search('감독|direct|누가 만들',q,re.I) and row['directors']:info.append(f"《{name}》의 연출은 {row['directors']} 감독이 맡았어요.")
-        if re.search('개봉|연도|년도|몇 년|언제|year|release',q,re.I):info.append(f"영화 데이터에 기록된 개봉 연도는 {row['year']}년이에요.")
-        if re.search('장르|genre',q,re.I):info.append(f"《{name}》의 장르는 {genre(row)}로 분류돼요.")
-        if re.search('출연|주연|배우|캐스팅|cast|actor',q,re.I):
-            info.append('출연진으로 '+', '.join(meta['cast'])+' 등이 있어요.' if meta.get('cast') else '이 작품의 출연진 자료는 찾지 못했어요.')
-        if re.search('상영|러닝|몇 분|길이|runtime',q,re.I) and meta.get('runtime'):info.append('상영 시간은 '+meta['runtime'].replace(' min','분')+'이에요.')
-        if info:return say(' '.join(info),row['genre'],row['directors'],row['year'],', '.join(meta.get('cast') or []),meta.get('runtime') or '')
-    if not req.get('spoilers'):return say('지금 공개된 정보만으로는 그 질문에 답하기 어려워요. 영화 소개나 출연진, 비슷한 작품을 물어봐 주세요.')
-    result=raw(req,connect,model)
-    if result.get('generated'):
-        result['answer']='관련 장면을 찾았지만 한국어로 정확한 답을 확인하기 어려워요. 아래 검색 근거에서 해당 장면의 원문을 볼 수 있어요.'
-    return result
+        why='감독이 다르고 공통 장르가 있는' if mode=='different' else '감독이 같은' if director_ids(row['directors']) & director_ids(first['directors']) else '장르가 겹치는'
+        particle='과' if '가'<=name[-1]<='힣' and (ord(name[-1])-44032)%28 else '와'
+        return dict(say(f"《{name}》{particle} {why} 《{first['ko']}》부터 추천해요.",'기준 감독 · '+(row['directors'] or '미상'),row['genre'],*[f"{c['ko']} · {c['directors']} · {c['genre']}" for c in cards]),cards=cards)
+    tail=r'(?:을|를|은|는|이|가)?(?:좀)?(?:간략하게|간단히|간단하게|짧게|자세히|한줄로|요약해서)?(?:알려|말해|설명해|소개해|요약해|보여|궁금해|어떻게돼|어떻게되|뭐야|뭔가|뭐|누구야|누구|언제야|언제|몇분이야|몇분|어때|어떤거야|알수있을까)?(?:줘|줘요|주세요|줄래|해줘|인가요|인가|나요|야|지|요|니|냐)?'
+    summary=re.fullmatch(r'(?:간단한|간략한|대략적인)?(?:줄거리|줄거리요약|작품소개|소개|시놉시스|무슨내용|어떤내용|어떤영화|스토리|내용|요약|plot|premise|synopsis)'+tail,t)
+    ending=re.fullmatch(r'(?:결말|마지막장면|엔딩|ending|마지막|줄거리와결말|결말까지)'+tail,t)
+    if ending and not consent:return {'answer':'보호 모드에서는 결말을 숨겨요. 결말을 보려면 전체 줄거리 검색을 허용해 주세요.'}
+    if summary and not consent:
+        if mid not in intro:return {'answer':'이 영화는 사건을 노출하지 않는 소개가 아직 없어요. 전체 줄거리는 보호 모드에서 열지 않아요.'}
+        return say(intro[mid],'영화 줄거리 데이터에서 검수한 배경 소개 · '+premises[mid][0])
+    if consent and (summary or ending):
+        with connect() as db:plot=db.execute('select plot from films where imdb_id=?',(mid,)).fetchone()[0] or ''
+        if ending and ending_keys.get(mid) and ending_keys[mid] in plot[-900:]:
+            return say(endings[mid],'영화 줄거리 · 마지막 부분',plot[-650:])
+        if summary and mid in full_intro and premises[mid][0] in plot:
+            return say(full_intro[mid],'영화 줄거리 · 도입부',plot[:650])
+        return missing()
+    if consent:
+        # Only narrowly scoped questions with a verified fact can retrieve plot evidence.
+        from pipeline import scene_answer
+        answer=scene_runner(mid,t) if scene_runner else scene_answer(mid,t,connect,model)
+        if answer:return say(*answer)
+    if re.fullmatch(r'(?:언제개봉했어|몇년도영화야|개봉연도는언제야|언제나왔어|몇년에개봉했어)',t):t='개봉연도'
+    if re.fullmatch(r'(감독|연출|개봉연도|개봉년도|개봉|장르|출연진|배우|주연|상영시간|러닝타임|director|genre|runtime|cast)(?:(?:과|와|이랑|랑|하고|및)(?:감독|장르|개봉연도|출연진|상영시간))*(?:를함께|을함께)?'+tail,t):
+        facts=[]
+        for key,field,value in [('감독|연출|director','감독',row['directors']),('개봉','개봉 연도',row['year']),('장르|genre','장르',genre(row) if row['genre'] else ''),('출연진|배우|주연|cast','출연진',', '.join(meta.get('cast') or [])),('상영시간|러닝타임|runtime','상영 시간',(meta.get('runtime') or '').replace(' min','분'))]:
+            if re.search(key,t):
+                if not value:return missing()
+                facts.append(field+('은 ' if field in ('감독','상영 시간','출연진') else '는 ')+str(value)+('년' if field=='개봉 연도' else '')+'입니다.')
+        if facts:return say(f'《{name}》의 '+ ' '.join(facts),*facts)
+    return missing()

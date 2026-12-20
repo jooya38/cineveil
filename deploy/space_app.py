@@ -49,9 +49,20 @@ if __name__=='__main__':
     @spaces.GPU(duration=25)
     def infer(task,d):
         return run(task,d)
+    from pipeline import scene_request,scene_answer,verified_passage
+    @spaces.GPU(duration=12)
+    def infer_scene(mid,t):
+        return scene_answer(mid,t,connect,model)
+    def checked_scene(mid,t):
+        if not scene_request(mid,t):return
+        try:
+            return infer_scene(mid,t)
+        except Exception as exc:
+            print('Scene inference unavailable:',type(exc).__name__,flush=True)
+            return verified_passage(mid,t,connect)
     def request(raw):
         task,d=validate(raw)
-        if task=='ask' and not d['spoilers']:return run(task,d)
+        if task=='ask':return reply(d,connect,model,chat,scene_runner=checked_scene)
         return infer(task,d)
     app=interface(request)
     app.queue(max_size=8,default_concurrency_limit=1).launch(blocked_paths=[str(Path('.local').resolve())],show_error=False)
