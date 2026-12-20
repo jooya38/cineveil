@@ -2,7 +2,7 @@
 import sys,json,re
 from pathlib import Path
 sys.path.insert(0,'.')
-from server import analyze,risk
+from server import analyze,risk,reaction
 root=Path('.local')
 mapping={'parasite':'tt6751668','52515':'tt1375666','45290':'tt0816692','72363':'tt0848228','62586':'tt0468569','17421':'tt0111161','10200':'tt0103064','10005':'tt0076759','10007':'tt0086190','10006':'tt0080684'}
 def select(code):
@@ -42,7 +42,7 @@ def build():
                 rule=risk(s)
                 if not rule and re.search('결말|엔딩|마지막|반전|스포|죽음|죽는|죽인|죽고|정체|최후|흑막|범인|죽어|희생|사실은',s):
                     rule='결말·사건 언급 예방 가림'
-                parts.append(dict(text=s,score=round(row['score'],4),boost=0,rule=rule,reason=rule or 'XLM-R 문장 점수'))
+                parts.append(dict(text=s,reaction=reaction(s),score=round(row['mixed'] if row.get('mixed') is not None else row['score'],4),boost=0,rule=rule,reason=rule or 'XLM-R 문장 점수'))
             out[mid].append(parts)
         print(mid,len(out[mid]),flush=True)
     for rows in out.values():

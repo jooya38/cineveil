@@ -24,6 +24,14 @@ def model(kind):
     cls=AutoModelForCausalLM if kind=='qwen' else AutoModelForSequenceClassification
     return AutoTokenizer.from_pretrained(folder,local_files_only=True),cls.from_pretrained(folder,local_files_only=True,use_safetensors=True).eval()
 
+@lru_cache(maxsize=1)
+def mixed_head():
+    from copy import deepcopy
+    from safetensors.torch import load_file
+    head=deepcopy(model('xlmr_spoiler')[1].classifier).eval()
+    head.load_state_dict(load_file('.local/ko/mixed.safetensors'))
+    return head
+
 def analyze(text,feed=False):
     import torch
     tok,m=model('xlmr_spoiler')
@@ -36,7 +44,8 @@ def analyze(text,feed=False):
         raise ValueError('Unexpected label mapping')
     context=[' '.join(chunks[max(i-1,0):i+2]) for i in range(len(chunks))]
     inputs=list(dict.fromkeys(chunks+context))
-    scores,adapted={},{}
+    scores,adapted,mixed={},{},{}
+    use_ko=bool(re.search('[가-힣]',text)) and Path('.local/ko/mixed.safetensors').exists()
     head=None
     path=Path('.local/adapted_head.safetensors')
     if not path.exists():path=Path('.local/prior_head.safetensors')
@@ -51,13 +60,14 @@ def analyze(text,feed=False):
             tokens=tok(batch,padding=True,truncation=True,max_length=256,return_tensors='pt')
             hidden=m.roberta(**tokens).last_hidden_state
             scores.update(zip(batch,m.classifier(hidden).softmax(-1)[:,1].tolist()))
+            if use_ko:mixed.update(zip(batch,mixed_head()(hidden).softmax(-1)[:,1].tolist()))
             if head is not None:
                 adapted.update(zip(batch,head(hidden).softmax(-1)[:,1].tolist()))
-    return {'sentences':[dict(text=x,score=scores[x],adapted=adapted.get(x),context=scores[c],truncated=len(tok(x,verbose=False).input_ids)>256,
+    return {'sentences':[dict(text=x,mixed=mixed.get(x) if re.search('[가-힣]',x) else None,reaction=reaction(x),score=scores[x],adapted=adapted.get(x),context=scores[c],truncated=len(tok(x,verbose=False).input_ids)>256,
                             contextTruncated=len(tok(c,verbose=False).input_ids)>256) for x,c in zip(chunks,context)]}
 
 from pipeline import combine,chat
-from korean import load,search,risk,titles,intro
+from korean import reaction,load,search,risk,titles,intro
 from conversation import reply
 reviews=load('reviews',{})
 ko_feed=load('ko_feed',{})

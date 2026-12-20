@@ -46,9 +46,13 @@ intro={
 genres={'drama film':'드라마','action film':'액션','thriller film':'스릴러','adventure film':'모험','fantasy film':'판타지','science fiction film':'SF','romance film':'로맨스','comedy film':'코미디','space opera':'스페이스 오페라','mystery film':'미스터리','crime film':'범죄','black comedy':'블랙 코미디','comedy drama':'코미디 드라마','superhero film':'슈퍼히어로','horror film':'공포','heist film':'범죄','musical film':'뮤지컬'}
 def genre(r):
     return '·'.join(dict.fromkeys(genres[x.strip()] for x in r['genre'].split(',') if x.strip() in genres)) or r['genre'].split(',')[0]
+def reaction(text):
+    return bool(re.fullmatch(r'(?:와+|우와+|헐+|아+|오+|대박|소름|감탄|미쳤다|최고|재밌다|재미있다|감동이다|재밌어요|재밌었어요|재밌었다|최고다|진짜|정말|너무|[ㅋㅎㅠㅜ])+',re.sub(r'[\W_]+','',text)))
+
 def risk(text):
     s=re.sub(r'\s+','',text)
     if re.search('죽을것같|죽을까|죽으면|죽는다면|죽을지|죽을뻔|죽을정도|죽을만큼|죽도록|죽이는연기',s) and not re.search('결국|사실|살아남|아니었',s):return ''
+    if re.search('죽고.{0,20}(만남|살아남|생존)|만살아남|이살아있었다|가살아있었다|죽은줄알았는데살아|범인은.{1,15}(였다|이다|이야|이었다)|으로밝혀진다|인것으로드러|임이밝혀|정체가.{1,15}(였다|이다|였다니)',s):return '생존·정체 등 사건 결과'
     if re.search('죽는다|죽었다|죽게된다|죽습니다|죽어요|죽었어|죽어버|사망|살해당|죽지않|살아남|죽을줄알았는데아니|죽는사람|목숨을잃|죽는장면|숨을거|죽음을맞|죽임을당',s):return '인물의 죽음·생존 서술'
     if re.search('반전이?(있|나온|드러|기다|존재|숨겨)|해피엔딩|새드엔딩|배드엔딩|모든게뒤집|모든것이뒤집|이어지지않|범인이었다|범인이었|사실범인|정체는',s):return '반전·결말 정보'
     return ''

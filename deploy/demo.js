@@ -1,4 +1,17 @@
-// Static public demo. Only the three precomputed examples have XLM-R results.
+// Public demo with an optional, restricted inference gateway.
+const liveEndpoint=''
+function liveStatus(msg){
+ const el=document.getElementById('live-status')
+ if(el)el.textContent=msg
+}
+const offlineNote='저장된 시연 · 리뷰 324건과 인셉션 예문 3개를 이용할 수 있어요. 실시간 서버 연결이 필요해요.'
+if(liveEndpoint)window.addEventListener('DOMContentLoaded',async()=>{
+ try{
+  const r=await original(liveEndpoint+'/health',{signal:AbortSignal.timeout(6000)})
+  if(!r.ok||!(await r.json()).live)throw Error()
+  liveStatus('실시간 서버 연결됨 · 리뷰 검사와 영화 질문을 서버로 보내요. 개인정보를 입력하지 마세요. 리뷰 목록은 사전 분석 결과예요.')
+ }catch{liveStatus(offlineNote)}
+})
 const original=window.fetch.bind(window)
 const ready=original('/sample.json').then(r=>r.json())
 const normalize=s=>s.toLowerCase().replace(/[^가-힣a-z0-9]/g,'')
@@ -16,7 +29,17 @@ window.fetch=async function(input,options={}){
   return send(rows.filter(m=>[m.title,m.ko,m.year,m.imdb_id,...(info.titles[m.imdb_id]||[])].some(v=>normalize(v).includes(key))).slice(0,40))
  }
  const {id,q,spoilers,skip=[]}=JSON.parse(options.body)
- if(url.pathname==='/api/analyze')return send(id==='tt1375666'&&Object.hasOwn(examples,q)?examples[q]:{error:'공개 시연에서는 인셉션 예문 3개의 사전 계산 결과만 제공합니다. 자유 입력 검사는 로컬 앱에서 이용해 주세요.'})
+ if(liveEndpoint&&['/api/analyze','/api/ask'].includes(url.pathname)){
+  try{
+   const r=await original(liveEndpoint+url.pathname,{...options,signal:AbortSignal.timeout(100000),credentials:'omit',referrerPolicy:'no-referrer'})
+   if(r.status===429)return send({error:'요청이 몰렸어요. 잠시 뒤 다시 검사해 주세요.',answer:'요청이 몰렸어요. 잠시 뒤 다시 질문해 주세요.'})
+   if(!r.ok)throw Error()
+   const result=await r.json()
+   liveStatus('실시간 처리 · 리뷰 검사와 영화 질문을 서버로 보내요. 개인정보를 입력하지 마세요. 리뷰 목록은 사전 분석 결과예요.')
+   return send(result)
+  }catch{liveStatus(offlineNote)}
+ }
+ if(url.pathname==='/api/analyze')return send(id==='tt1375666'&&Object.hasOwn(examples,q)?examples[q]:{error:'실시간 서버에 연결하지 못했어요. 다시 시도하거나 인셉션 예문을 선택해 주세요.'})
  const film=rows.find(x=>x.imdb_id===id)
  if(!film)return send({answer:'이 영화는 공개 시연의 검색 범위에 없어요.'})
  const {ko,genre,directors,category,year}=film
