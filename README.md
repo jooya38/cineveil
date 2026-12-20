@@ -11,7 +11,7 @@
 
 [공개 시연 열기](https://cineveil-lab.vercel.app/) · [로컬 실시간 앱](http://127.0.0.1:8767/)
 
-공개 사이트는 [Hugging Face Space](https://huggingface.co/spaces/rhdwn1804/cineveil-course-live)에서 새 리뷰와 영화 질문을 처리합니다. 한국어 문장에는 한영 혼합 분류층을 적용하고 MiniLM과 Qwen3로 영화 줄거리 근거를 확인합니다. 한국어 리뷰 300건과 영어 리뷰 24건은 미리 분석했습니다. 무료 GPU 대기열과 사용량 제한이 있습니다.
+공개 사이트는 [Hugging Face Space](https://huggingface.co/spaces/rhdwn1804/cineveil-course-live)에서 새 리뷰와 영화 질문을 처리합니다. 한국어 문장에는 한영 혼합 분류층을 적용하고 MiniLM과 Qwen3로 영화 줄거리 근거를 확인합니다. 한국어 리뷰 300건과 영어 리뷰 24건은 미리 분석했습니다. 무료 GPU를 할당받지 못하면 같은 클라우드에서 CPU로 자동 전환합니다. CPU에서도 동일한 XLM-R 가중치와 혼합 분류층, MiniLM 검색, Qwen3 판단을 사용합니다. 서버 자체가 중지되거나 네트워크가 끊기면 전환할 수 없습니다.
 
 1. **제다이의 귀환**을 검색해 리뷰 중간의 **스포 보기**를 열고 다시 닫습니다.
 2. **영화 대화**에서 줄거리와 추천작을 차례로 질문합니다. 작품과 스포일러 허용 설정에 따라 브라우저에 별도 기록이 남습니다.
@@ -188,7 +188,7 @@ python scripts/offline.py
 
 ### 노트북 없이 실행하는 ZeroGPU 배포 절차
 
-이 절차는 클라우드 전환용입니다. 계정 자격과 무료 GPU 할당량은 [ZeroGPU 안내](https://huggingface.co/docs/hub/spaces-zerogpu)를 확인하세요. 대기열과 일일 이용 한도가 있어 항상 즉시 응답한다고 보장할 수 없습니다.
+이 절차는 클라우드 전환용입니다. 계정 자격과 무료 GPU 할당량은 [ZeroGPU 안내](https://huggingface.co/docs/hub/spaces-zerogpu)를 확인하세요. 대기열과 일일 이용 한도가 있어 항상 즉시 응답한다고 보장할 수 없습니다. CPU 추론은 GPU보다 시간이 더 걸릴 수 있습니다.
 
 1. 로컬 학습 결과와 가중치를 준비하고 CineVeil-login.cmd로 로그인합니다. python deploy/publish_zero.py는 무료 Gradio Space와 비공개 모델 저장소를 생성하고 모델만 업로드합니다. 검수 CSV나 로그인 토큰을 커밋하지 않습니다.
 2. 비공개 모델 저장소만 읽을 수 있는 별도 토큰을 Space 설정의 CINEVEIL_MODEL_READ 비밀값으로 등록합니다. 쓰기 토큰은 Space에 등록하지 않습니다.

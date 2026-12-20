@@ -13,13 +13,19 @@ ALIASES={
 def terms(mid,text):
     return [v for k,v in ALIASES.get(mid,{}).items() if k in text]
 
-@lru_cache(maxsize=1)
+from contextvars import ContextVar
+engine=ContextVar('inference_device',default='cpu')
+
 def encoder():
+    return _encoder(engine.get())
+
+@lru_cache(maxsize=2)
+def _encoder(device):
     from transformers import AutoModel,AutoTokenizer
     import torch
     torch.set_num_threads(int(os.environ.get('CINEVEIL_THREADS','4')))
     path='.local/encoder'
-    return AutoTokenizer.from_pretrained(path,local_files_only=True),AutoModel.from_pretrained(path,local_files_only=True,use_safetensors=True).eval()
+    return AutoTokenizer.from_pretrained(path,local_files_only=True),AutoModel.from_pretrained(path,local_files_only=True,use_safetensors=True).eval().to(device)
 
 def embed(texts):
     import torch

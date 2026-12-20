@@ -55,12 +55,12 @@ window.fetch=async function(input,options={}){
  const {id,q,spoilers,skip=[]}=JSON.parse(options.body)
  if(liveEndpoint&&['/api/analyze','/api/ask'].includes(url.pathname)){
   try{
-   if(cloud)liveStatus('무료 클라우드에서 처리 중 · GPU 대기열에 따라 시간이 걸릴 수 있어요.')
+   if(cloud)liveStatus('무료 클라우드에서 분석 중 · GPU를 사용할 수 없으면 CPU로 전환해요.')
    const r=cloud?await inferCloud(url.pathname,options):await original(liveEndpoint+url.pathname,{...options,signal:AbortSignal.timeout(100000),credentials:'omit',referrerPolicy:'no-referrer'})
    if(r.status===429)return send({error:'요청이 몰렸어요. 잠시 뒤 다시 검사해 주세요.',answer:'요청이 몰렸어요. 잠시 뒤 다시 질문해 주세요.'})
    if(!r.ok)throw Error()
    const result=await r.json()
-   liveStatus(cloud?'클라우드 실시간 처리 완료 · 리뷰 목록은 사전 분석 결과예요. 개인정보를 입력하지 마세요.':'실시간 처리 · 리뷰 검사와 영화 질문을 서버로 보내요. 개인정보를 입력하지 마세요. 리뷰 목록은 사전 분석 결과예요.')
+   liveStatus(result.engine==='CPU'?'무료 클라우드 CPU로 실시간 분석 완료 · GPU를 사용할 수 없어 같은 모델로 처리했어요.':cloud?'클라우드 실시간 처리 완료 · 리뷰 목록은 사전 분석 결과예요. 개인정보를 입력하지 마세요.':'실시간 처리 · 리뷰 검사와 영화 질문을 서버로 보내요. 개인정보를 입력하지 마세요. 리뷰 목록은 사전 분석 결과예요.')
    return send(result)
   }catch{
    liveStatus(offlineNote)

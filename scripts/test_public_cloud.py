@@ -26,6 +26,7 @@ with sync_playwright() as pw:
     tab.wait_for_function("document.querySelector('main .sentence') || document.querySelector('#live-status')?.textContent.includes('저장된 시연')")
     text=tab.locator('main .review').inner_text()
     print(tab.locator('#live-status').inner_text(),events,flush=True)
+    assert 'CPU 실시간' in text or 'GPU 실시간' in text,text[:320]
     assert '한영 혼합' in text and 'Qwen3' in text and '검색 근거 보기' in text,text[:380]
     assert ('POST',200) in events and ('GET',200) in events
     events.clear()

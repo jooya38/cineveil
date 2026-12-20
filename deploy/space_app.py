@@ -6,7 +6,8 @@ import gradio as gr
 import torch
 from huggingface_hub import hf_hub_download
 from server import process,model,mixed_head,connect,chat,reply
-from retrieval import encoder
+from retrieval import encoder,engine
+os.environ['CINEVEIL_THREADS']='2'
 
 def prepare():
     root=Path('.local')
@@ -22,8 +23,24 @@ def prepare():
         for f in base+extra:hf_hub_download(repo,f,revision=revision,local_dir=root/folder,token=False)
     csv=hf_hub_download('NiklasAbraham/MoviePlotEmbeddingsDataset','final_dataset.csv',repo_type='dataset',revision='3300dbea0b3c5891c48eb7c468116c1062ccb8a9',token=False)
     subprocess.run([sys.executable,'scripts/catalog.py',csv],check=True)
-    for net in [model('xlmr_spoiler')[1],mixed_head(),model('qwen')[1],encoder()[1]]:
-        net.to('cuda')
+    with_device('cuda',lambda: (model('xlmr_spoiler'),mixed_head(),model('qwen'),encoder()))
+
+def with_device(device,fn,*args):
+    token=engine.set(device)
+    try:
+        return fn(*args)
+    finally:
+        engine.reset(token)
+
+def review_request(gpu,task,d):
+    try:
+        result=gpu(task,d)
+        return dict(result,engine='GPU')
+    except Exception as exc:
+        reason=type(exc).__name__
+        print('GPU unavailable, using CPU:',reason,flush=True)
+        result=with_device('cpu',run,task,d)
+        return dict(result,engine='CPU',fallback='quota' if 'quota' in reason.lower() else 'unavailable')
 
 def validate(raw):
     if not isinstance(raw,str) or len(raw)>12000:raise ValueError('Invalid request')
@@ -48,21 +65,24 @@ if __name__=='__main__':
     prepare()
     @spaces.GPU(duration=25)
     def infer(task,d):
-        return run(task,d)
+        return with_device('cuda',run,task,d)
     from pipeline import scene_request,scene_answer,verified_passage
     @spaces.GPU(duration=12)
     def infer_scene(mid,t):
-        return scene_answer(mid,t,connect,model)
+        return with_device('cuda',scene_answer,mid,t,connect,model)
     def checked_scene(mid,t):
         if not scene_request(mid,t):return
         try:
             return infer_scene(mid,t)
         except Exception as exc:
             print('Scene inference unavailable:',type(exc).__name__,flush=True)
-            return verified_passage(mid,t,connect)
+            try:
+                return with_device('cpu',scene_answer,mid,t,connect,model)
+            except Exception:
+                return verified_passage(mid,t,connect)
     def request(raw):
         task,d=validate(raw)
         if task=='ask':return reply(d,connect,model,chat,scene_runner=checked_scene)
-        return infer(task,d)
+        return review_request(infer,task,d)
     app=interface(request)
     app.queue(max_size=8,default_concurrency_limit=1).launch(blocked_paths=[str(Path('.local').resolve())],show_error=False)

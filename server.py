@@ -11,8 +11,12 @@ def connect():
     db.row_factory=sqlite3.Row
     return db
 
-@lru_cache(maxsize=2)
+from retrieval import engine
 def model(kind):
+    return _model(kind,engine.get())
+
+@lru_cache(maxsize=4)
+def _model(kind,device):
     import torch
     from transformers import AutoTokenizer,AutoModelForCausalLM,AutoModelForSequenceClassification
     torch.set_num_threads(int(os.environ.get('CINEVEIL_THREADS','4')))
@@ -22,10 +26,13 @@ def model(kind):
     if not (folder/'model.safetensors').exists():
         raise FileNotFoundError(kind)
     cls=AutoModelForCausalLM if kind=='qwen' else AutoModelForSequenceClassification
-    return AutoTokenizer.from_pretrained(folder,local_files_only=True),cls.from_pretrained(folder,local_files_only=True,use_safetensors=True).eval()
+    return AutoTokenizer.from_pretrained(folder,local_files_only=True),cls.from_pretrained(folder,local_files_only=True,use_safetensors=True).eval().to(device)
 
-@lru_cache(maxsize=1)
 def mixed_head():
+    return _mixed_head(engine.get())
+
+@lru_cache(maxsize=2)
+def _mixed_head(device):
     from copy import deepcopy
     from safetensors.torch import load_file
     head=deepcopy(model('xlmr_spoiler')[1].classifier).eval()

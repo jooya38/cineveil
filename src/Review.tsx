@@ -7,6 +7,7 @@ export default function Review({compact=false,id}:{compact?:boolean,id?:string})
  const [tuned,adapt]=useState('auto')
  const base=(r:Sentence)=>tuned==='auto'?(r.mixed??r.score):tuned==='en'?(r.adapted??r.score):r.score
  const value=(r:Sentence)=>Math.min(1,base(r)+(hybrid?r.boost:0))
+ const [engine,device]=useState('')
  const [text,set]=useState(''),[rows,update]=useState<Sentence[]>([])
  const [busy,wait]=useState(false),[error,warn]=useState(''),[threshold,choose]=useState(40)
  const [open,reveal]=useState<number[]>([])
@@ -17,7 +18,7 @@ export default function Review({compact=false,id}:{compact?:boolean,id?:string})
     const res=await fetch('/api/analyze',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({q:text,id:film})})
     const data=await res.json()
     if(!res.ok||!data.sentences)throw Error(data.error||'분석 실패')
-    update(data.sentences)
+    device(data.engine||'');update(data.sentences)
    }catch(e){warn(e instanceof Error?e.message:'서버 연결을 확인해 주세요.')}
    finally{wait(false)}
  }
@@ -35,7 +36,7 @@ export default function Review({compact=false,id}:{compact?:boolean,id?:string})
  <textarea aria-label="검사할 리뷰" placeholder="리뷰를 입력해 주세요." maxLength={2000} disabled={busy} value={text} onChange={e=>edit(e.target.value)}/>
  <button className="primary" disabled={!text.trim()||busy} onClick={run}>{busy?'모델 분석 중…':'검사하기'}</button>
  <p role="status">{busy?'첫 실행에는 모델을 불러오는 시간이 필요해요.':error}</p></>:
- <><div className="reviewTop"><b aria-live="polite">{rows.length}문장 중 {rows.filter(r=>masked(r)).length}개 가림 대상</b><button className="link" onClick={()=>edit(text)}>원문 수정</button></div>
+ <><div className="reviewTop"><b aria-live="polite">{rows.length}문장 중 {rows.filter(r=>masked(r)).length}개 가림 대상{engine?' · '+engine+' 실시간':''}</b><button className="link" onClick={()=>edit(text)}>원문 수정</button></div>
  <div className="options">{['XLM-R 단독','XLM-R + RAG'].map((x,i)=><button key={x} aria-pressed={hybrid===!!i} onClick={()=>{combine(!!i);reveal([])}}>{x}</button>)}</div>
  <label>분류 모델　<select value={tuned} onChange={e=>{adapt(e.target.value);reveal([])}}><option value="auto">{rows.some(r=>r.mixed!=null)?'자동 · 한국어 혼합 학습 / 영어 기존':'자동 · 기존 모델'}</option><option value="base">기존 모델</option>{rows[0].adapted!=null&&<option value="en">영어 추가 학습</option>}</select></label>
  <label>가림 임계값　<strong>{cutoff.toFixed(2)}</strong>
