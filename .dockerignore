@@ -1,0 +1,13 @@
+**
+!package*.json
+!index.html
+!tsconfig.json
+!src/
+!src/**
+!retrieval.py
+!server.py
+!pipeline.py
+!scripts/
+!scripts/catalog.py
+!deploy/
+!deploy/bootstrap.py

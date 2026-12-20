@@ -1,5 +1,5 @@
 """Local retrieval. Protected chat only accesses metadata, never the plot index."""
-import re,json,math
+import re,json,math,os
 from functools import lru_cache
 from pathlib import Path
 MEDIA=json.loads(Path('src/media.json').read_text('utf8'))
@@ -17,7 +17,7 @@ def terms(mid,text):
 def encoder():
     from transformers import AutoModel,AutoTokenizer
     import torch
-    torch.set_num_threads(4)
+    torch.set_num_threads(int(os.environ.get('CINEVEIL_THREADS','4')))
     path='.local/encoder'
     return AutoTokenizer.from_pretrained(path,local_files_only=True),AutoModel.from_pretrained(path,local_files_only=True,use_safetensors=True).eval()
 

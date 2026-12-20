@@ -104,3 +104,17 @@ python scripts/offline.py
 4. `npm run build` 후 `python server.py`를 실행하고 [로컬 사이트](http://127.0.0.1:8767/)에 접속합니다. 이 서버는 개인 시연 전용입니다. 브라우저 검사는 서버를 실행한 상태에서 진행합니다.
 
 서버가 실행 중일 때 `python scripts/test_live.py`와 `python scripts/check_combined.py`로 API와 결합 판별 화면을 확인합니다.
+
+## 문장 검수와 추가 학습
+
+1. [IMDb 원본 ZIP](https://www.kaggle.com/datasets/rmisra/imdb-spoiler-dataset)을 `.local/imdb.zip`에 준비합니다. 기존 과제의 검수 CSV 세 파일은 Downloads에서 읽습니다. `python scripts/sample_labels.py`로 영화 6편의 리뷰 60개에서 한 문장씩 뽑습니다. 영화마다 사건 관련 영어 표현이 포함된 후보군에서 6개, 나머지 후보군에서 4개를 추출하므로 자연 발생 비율을 대표하지 않습니다.
+2. `python label_server.py`로 [로컬 검수 도구](http://127.0.0.1:8770/)를 엽니다. 앞뒤 문장을 참고해 강조 문장만 안전·애매·스포로 검수합니다. 원문과 판단은 로컬에만 저장합니다.
+3. `python tune.py --prepare`로 고정한 XLM-R의 첫 토큰 특징을 계산합니다. 임시 라벨로 분류층 업데이트 경로를 확인하고 임시 모델은 폐기합니다.
+4. 검수 완료 후 `python tune.py`를 실행합니다. 의도적으로 건너뛴 문장이 있을 때만 `--allow-skipped`를 붙입니다. 학습은 스타워즈 IV·V, 터미네이터 2, 다크 나이트에서 최대 40건, 평가는 인셉션과 스타워즈 VI에서 최대 20건입니다. 애매와 미검수는 이진 평가에서도 제외합니다. 영화 분리는 이번 추가 학습에 적용되며 기존 기초 연구와 독립적인 새 영화 테스트는 아닙니다.
+5. 분류층만 AdamW로 5 epoch 학습합니다. 기존 모델과 같은 0.40 기준에서 성능을 비교합니다. 결과는 `.local/metrics.json`, 분류층은 `.local/adapted_head.safetensors`에 저장합니다. 앱에서 재검사 시 추가 학습 적용 여부를 선택할 수 있습니다. 소규모 영어 자료만으로 한국어 개선 여부를 판단할 수 없습니다.
+
+## 무료 배포 준비
+
+[Hugging Face Docker Spaces](https://huggingface.co/docs/hub/spaces-sdks-docker) CPU Basic을 기준으로 배포 구성을 작성했습니다. Space 전용 README에는 deploy/SPACE.md를 사용합니다. Dockerfile과 .dockerignore, 빌드에 필요한 소스만 전달합니다. 검수 원본과 가중치가 든 .local, 인증 파일은 업로드하지 않습니다. 저장소 자체가 공개될 수 있으니 검수 도구와 리뷰 원문을 제외합니다.
+
+별도 비공개 모델 저장소에 원본 모델과 토크나이저를 준비하고 Space 변수 CINEVEIL_MODEL_REPO와 해당 저장소만 읽을 수 있는 Secret CINEVEIL_MODEL_READ를 설정합니다. 추가 학습 분류층도 준비된 경우에만 CINEVEIL_USE_HEAD=1을 사용합니다. 원격 빌드와 공개 접속은 별도로 확인해야 합니다.

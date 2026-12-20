@@ -1,3 +1,4 @@
+import os
 import sys,sqlite3,json,re,threading
 from pathlib import Path
 from http.server import ThreadingHTTPServer,SimpleHTTPRequestHandler
@@ -14,7 +15,7 @@ def connect():
 def model(kind):
     import torch
     from transformers import AutoTokenizer,AutoModelForCausalLM,AutoModelForSequenceClassification
-    torch.set_num_threads(4)
+    torch.set_num_threads(int(os.environ.get('CINEVEIL_THREADS','4')))
     folder=Path('.local')/kind
     if kind=='xlmr_spoiler' and not folder.exists():
         folder=Path.home()/'Downloads/xlmr_spoiler'
@@ -35,13 +36,23 @@ def analyze(text):
         raise ValueError('Unexpected label mapping')
     context=[' '.join(chunks[max(i-1,0):i+2]) for i in range(len(chunks))]
     inputs=list(dict.fromkeys(chunks+context))
-    scores={}
+    scores,adapted={},{}
+    head=None
+    path=Path('.local/adapted_head.safetensors')
+    if path.exists():
+        from copy import deepcopy
+        from safetensors.torch import load_file
+        head=deepcopy(m.classifier).eval()
+        head.load_state_dict(load_file(path))
     with torch.inference_mode():
         for i in range(0,len(inputs),6):
             batch=inputs[i:i+6]
             tokens=tok(batch,padding=True,truncation=True,max_length=256,return_tensors='pt')
-            scores.update(zip(batch,m(**tokens).logits.softmax(-1)[:,1].tolist()))
-    return {'sentences':[dict(text=x,score=scores[x],context=scores[c],truncated=len(tok(x,verbose=False).input_ids)>256,
+            hidden=m.roberta(**tokens).last_hidden_state
+            scores.update(zip(batch,m.classifier(hidden).softmax(-1)[:,1].tolist()))
+            if head is not None:
+                adapted.update(zip(batch,head(hidden).softmax(-1)[:,1].tolist()))
+    return {'sentences':[dict(text=x,score=scores[x],adapted=adapted.get(x),context=scores[c],truncated=len(tok(x,verbose=False).input_ids)>256,
                             contextTruncated=len(tok(c,verbose=False).input_ids)>256) for x,c in zip(chunks,context)]}
 
 from pipeline import combine,chat
@@ -68,11 +79,14 @@ class Handler(SimpleHTTPRequestHandler):
     def do_POST(self):
         if self.path not in ('/api/analyze','/api/ask') or self.headers.get_content_type()!='application/json':return self.send_error(400)
         try:
-            req=json.loads(self.rfile.read(min(10000,int(self.headers.get('Content-Length',0)))))
+            size=int(self.headers.get('Content-Length',0))
+            if not 0<size<=10000:return self.send_error(413)
+            req=json.loads(self.rfile.read(size))
+            if not isinstance(req,dict) or not isinstance(req.get('q'),str):return self.send_error(400)
             with lock: res=chat(req,connect,model) if self.path.endswith('ask') else process(req)
             self.send_json(res)
         except FileNotFoundError:self.send_json({'error':'로컬 모델 파일을 확인해 주세요.'},503)
         except Exception as e:
             print(type(e),str(e)[:250],flush=True)
             self.send_json({'error':'분석을 완료하지 못했습니다.'},500)
-if __name__=='__main__':ThreadingHTTPServer(('127.0.0.1',8767),Handler).serve_forever()
+if __name__=='__main__':ThreadingHTTPServer((os.getenv('CINEVEIL_HOST','127.0.0.1'),int(os.getenv('PORT','8767'))),Handler).serve_forever()
