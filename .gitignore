@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.env*
+!.env.example
+*.csv
+*.safetensors
+*.log
+design-preview.html
+__pycache__/
