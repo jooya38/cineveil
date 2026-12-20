@@ -1,7 +1,7 @@
 import React,{useState,useRef} from 'react'
 import {createRoot} from 'react-dom/client'
 import {Bookmark,Search,ArrowUpRight,X,FlaskConical,ArrowRight} from 'lucide-react'
-import Art from './Art'
+import {ImageFilm,Assistant,meta,online} from './Cinema'
 import {movies,scores} from './data.json'
 import './style.css'
 
@@ -10,7 +10,7 @@ const picks=[
 ]
 type Movie=typeof movies[number]
 const featured=picks.map(([id])=>movies.find(m=>m.imdb_id===id)!)
-const title=(m:Movie)=>picks[featured.indexOf(m)]?.[1]||m.title
+const title=(m:Movie)=>picks[featured.findIndex(f=>f.imdb_id===m.imdb_id)]?.[1]||m.title
 const norm=(s:string)=>s.toLowerCase().replace(/[^가-힣a-z0-9]/g,'')
 function Lab(){
  const [v,set]=useState(40)
@@ -41,18 +41,27 @@ function App(){
  const dialog=useRef<HTMLDialogElement>(null)
  const toggle=(id:string)=>{const next=ids.includes(id)?ids.filter(i=>i!==id):[...ids,id];save(next);localStorage.setItem('cv-list',JSON.stringify(next))}
  const open=(film:Movie)=>{select(film);dialog.current?.showModal()}
- const list=movies.filter(f=>page==='내 영화'?ids.includes(f.imdb_id):norm([f.title,f.year,f.imdb_id,...(picks[featured.indexOf(f)]||[])].join(' ')).includes(norm(q)))
+ const [extra,results]=useState<Movie[]>([])
+ React.useEffect(()=>{
+  results([])
+  if(!online||!q.trim()||page!=='탐색')return
+  const ctrl=new AbortController()
+  const timer=setTimeout(()=>fetch('/api/search?q='+encodeURIComponent(q),{signal:ctrl.signal}).then(r=>r.json()).then(results).catch(()=>{}),250)
+  return ()=>{ctrl.abort();clearTimeout(timer)}
+ },[q,page])
+ const list=movies.filter(f=>page==='내 영화'?ids.includes(f.imdb_id):norm([f.title,f.year,f.imdb_id,...(picks[featured.indexOf(f)]||[])].join(' ')).includes(norm(q))).concat(extra.filter(a=>!movies.some(b=>b.imdb_id===a.imdb_id)))
  return <><header><button className="logo" onClick={()=>{go('탐색');query('')}}>Cine<span>Veil</span></button><nav>{['탐색','내 영화','LAB'].map(t=><button key={t} aria-pressed={t===page} onClick={()=>go(t)}>{t==='LAB'&&<FlaskConical size={16}/>}{t}</button>)}</nav></header>
  {page==='LAB'?<Lab/>:<>
- {page==='탐색'&&<div className="hero"><Art wide/><div className="copy"><small>CINEVEIL　 /　 FEATURED FILM</small><h1>인셉션</h1><p>INCEPTION　 ·　 2010</p>
- <button className="primary" onClick={()=>go('LAB')}>문장 가림 실험 <ArrowUpRight size={18}/></button><button className="save" aria-label="인셉션 찜" aria-pressed={ids.includes(featured[0].imdb_id)} onClick={()=>toggle(featured[0].imdb_id)}><Bookmark size={19}/></button></div></div>}
+ {page==='탐색'&&<div className="hero"><ImageFilm wide id={featured[0].imdb_id}/><div className="copy"><small>CINEVEIL　 /　 FEATURED FILM</small><h1>인셉션</h1><p>INCEPTION　 ·　 2010</p>
+ <button className="primary" onClick={()=>open(featured[0])}>작품 보기</button><button className="link" onClick={()=>go('LAB')}>문장 가림 실험 <ArrowUpRight size={18}/></button><button className="save" aria-label="인셉션 찜" aria-pressed={ids.includes(featured[0].imdb_id)} onClick={()=>toggle(featured[0].imdb_id)}><Bookmark size={19}/></button></div></div>}
  <main>{page==='탐색'&&<div className="search"><Search/><input type="search" value={q} onChange={e=>query(e.target.value)} placeholder="영화 제목, 연도 또는 IMDb ID 검색" aria-label="영화 검색"/></div>}
- {!q&&page==='탐색'&&<><h2>이번 연구의 다섯 작품</h2><div className="posters">{featured.map((f,i)=><button key={f.imdb_id} onClick={()=>open(f)}><Art variant={i}/><b>{title(f)}</b><small>{f.year}</small></button>)}</div></>}
+ {!q&&page==='탐색'&&<><h2>에디터스 픽</h2><div className="posters">{featured.map((f,i)=><button key={f.imdb_id} onClick={()=>open(f)}><ImageFilm variant={i} id={f.imdb_id}/><b>{title(f)}</b><small>{f.year}</small></button>)}</div></>}
  <h2>{page==='내 영화'?page:q?'검색 결과':'영화 목록'} <em>{list.length}</em></h2>
  {!list.length&&<p>{page==='내 영화'?'영화 상세에서 찜한 작품이 이곳에 표시됩니다.':'일치하는 작품이 없습니다. 영어 제목이나 개봉 연도로 검색해 보세요.'}</p>}
  {list.map(f=><button className="row" key={f.imdb_id} onClick={()=>open(f)}><span>{title(f)}</span>{f.year}<ArrowRight size={17}/></button>)}</main></>}
- <dialog ref={dialog}><button aria-label="닫기" className="close" onClick={()=>dialog.current?.close()}><X/></button><small>{m.imdb_id}　 /　{m.year}</small><h2>{title(m)}</h2><p>{m.title} · 투표 {Number(m.vote_count).toLocaleString()}건</p>
+ <dialog ref={dialog}><div className="detail"><ImageFilm wide key={m.imdb_id} id={m.imdb_id}/></div><button aria-label="닫기" className="close" onClick={()=>dialog.current?.close()}><X/></button><small>{m.imdb_id}　 /　{m.year}</small><h2>{title(m)}</h2><p>{m.title} · 투표 {Number(m.vote_count).toLocaleString()}건</p>
+ {meta(m.imdb_id)&&<><p>{meta(m.imdb_id).genres?.join(' · ')}　 {meta(m.imdb_id).runtime}</p><p>감독　{meta(m.imdb_id).director?.join(', ')}<br/>출연　{meta(m.imdb_id).cast?.join(', ')}</p><details><summary>작품 소개 · 영어</summary><p>{meta(m.imdb_id).description}</p></details></>}
  <button className="primary" onClick={()=>toggle(m.imdb_id)}>{ids.includes(m.imdb_id)?'찜 해제':'내 영화에 담기'}</button>
- {m===featured[0]&&<button className="link" onClick={()=>{dialog.current?.close();go('LAB');window.scrollTo(0,0)}}>LAB 실험 보기 ↗</button>}</dialog>
+ {m===featured[0]&&<button className="link" onClick={()=>{dialog.current?.close();go('LAB');window.scrollTo(0,0)}}>LAB 실험 보기 ↗</button>}<Assistant key={m.imdb_id} id={m.imdb_id}/><small>Artwork · Cinemeta / MetaHub</small></dialog>
  </>}
 createRoot(document.getElementById('root')!).render(<App/>)

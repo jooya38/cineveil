@@ -31,8 +31,9 @@
 
 ## 주요 기능
 
-- 1차 구현 · 76개 영화 ID 검색, 상세 정보, 브라우저 찜 목록, 저장된 점수 기반 임계값 실험
-- 개발 예정 · 실시간 모델 추론, 추가 파인튜닝, 검색 근거가 있는 영화 추천과 대화, 문맥 조건별 실험
+- 2차 구현 · 전체 영화 검색, 76편 상세 정보, 브라우저 찜 목록, 저장된 점수 기반 임계값 실험
+- 영화 질문 · 보호 모드에서 감독, 개봉 연도, 장르를 데이터로 조회합니다. 줄거리 허용 시 영어 질문으로 TF-IDF 검색 후 Qwen3가 선택한 원문 구절을 대조합니다. 원문과 일치해도 답변이 질문과 어긋날 수 있습니다.
+- 다음 단계 · XLM-R 실측, 추가 파인튜닝, 추천 및 다중 대화, 문맥 조건별 실험
 
 ## 시스템 구조
 
@@ -64,4 +65,11 @@ python scripts/offline.py
 
 개인 과제 CSV를 보유한 경우에만 `python scripts/prepare.py 원본폴더`로 76행 표본과 검수 파일을 검증하고 추출 자료를 다시 만듭니다. 원문 리뷰, 모델 가중치 및 인증 정보는 저장소에서 제외했습니다.
 
-영화 식별 정보는 [MoviePlotEmbeddingsDataset](https://huggingface.co/datasets/NiklasAbraham/MoviePlotEmbeddingsDataset)의 과제용 표본에서 가져왔습니다. 평가 자료는 [IMDb Spoiler Dataset](https://www.kaggle.com/datasets/rmisra/imdb-spoiler-dataset) 기반 과제의 검수 결과입니다. 화면의 그래픽은 Canvas로 그렸습니다.
+영화 식별 정보는 [MoviePlotEmbeddingsDataset](https://huggingface.co/datasets/NiklasAbraham/MoviePlotEmbeddingsDataset)의 과제용 표본에서 가져왔습니다. 평가 자료는 [IMDb Spoiler Dataset](https://www.kaggle.com/datasets/rmisra/imdb-spoiler-dataset) 기반 과제의 검수 결과입니다. 포스터 및 배경은 Cinemeta가 제공한 MetaHub 이미지 URL로 표시하며 연결 실패 시 Canvas 그래픽을 사용합니다.
+
+## 로컬 AI 서버
+
+1. Python 환경에 torch, scikit-learn, transformers==4.57.6, safetensors, sentencepiece를 설치합니다.
+2. [전체 영화 자료](https://huggingface.co/datasets/NiklasAbraham/MoviePlotEmbeddingsDataset/tree/3300dbea0b3c5891c48eb7c468116c1062ccb8a9)의 final_dataset.csv로 `python scripts/catalog.py 전체CSV경로`를 실행합니다. 76행 과제 표본과 별도입니다.
+3. [Qwen3-0.6B](https://huggingface.co/Qwen/Qwen3-0.6B) 모델과 토크나이저를 `.local/qwen`에 준비합니다. 리뷰 검사에는 개인 과제의 xlmr_spoiler 폴더 또는 ZIP을 Downloads에 두고 `python scripts/import_model.py`로 가져옵니다.
+4. `npm run build` 후 `python server.py`를 실행하고 [로컬 사이트](http://127.0.0.1:8766/)에 접속합니다. 이 서버는 개인 시연 전용입니다. 브라우저 검사는 서버를 실행한 상태에서 진행합니다.

@@ -7,3 +7,7 @@ dist/
 *.log
 design-preview.html
 __pycache__/
+
+.runtime/
+.local/
+*.zip

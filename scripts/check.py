@@ -5,15 +5,16 @@ with sync_playwright() as p:
     browser=p.chromium.launch(channel='msedge',headless=True)
     for w in [1440,390]:
         page=browser.new_page(viewport={'width':w,'height':950})
-        page.goto(Path('dist/CineVeil.html').resolve().as_uri())
+        page.goto('http://127.0.0.1:8766/')
         page.locator('.posters button').first.wait_for()
         def shot(name):
             assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
             if w>400:
                 page.screenshot(path='docs/'+name+'.png')
+        page.wait_for_function('Array.from(document.querySelectorAll(".hero img,.posters img")).filter(i=>i.naturalWidth>0).length===6')
         shot('home')
-        page.locator('input').fill('기생충')
-        page.locator('.row').click()
+        page.locator('input[type=search]').fill('기생충')
+        page.locator('.row').first.click()
         page.get_by_text('내 영화에 담기').click()
         page.keyboard.press('Escape')
         page.reload()
@@ -28,4 +29,6 @@ with sync_playwright() as p:
         print(w,'passed')
         page.close()
     browser.close()
+
+
 
