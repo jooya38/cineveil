@@ -20,7 +20,7 @@ export function Assistant({film,open}:{film:Movie,open:(movie:Movie)=>void}){
  const skip=turns.flatMap(t=>t.cards?.map(c=>c.imdb_id)||[])
  const previous=turns.at(-1)?.q
  const lastCards=turns.filter(x=>x.cards?.length).at(-1)?.cards||[]
- const order=question.match(/^(첫|두|세|1|2|3)\s*(?:번째|번|째)\s*(?:영화|작품)?(?:의|는|은)?\s*/)
+ const order=lastCards.length&&!/인물|캐릭터|사람/.test(question)&&question.match(/^(첫|두|세|1|2|3)\s*(?:번째|번|째)\s*(?:영화|작품)?(?:의|는|은)?\s*/)
  const picked=order?lastCards[['첫두세'.indexOf(order[1]),'123'.indexOf(order[1])].reduce((x,y)=>Math.max(x,y))]:undefined
  if(order&&!picked){save([...turns,{q:question,answer:'해당 번호의 추천 작품이 없어요. 추천 목록에서 작품을 선택해 주세요.'}]);wait(false);return}
  let response
@@ -36,13 +36,13 @@ export function Assistant({film,open}:{film:Movie,open:(movie:Movie)=>void}){
  return <section className="ask">
  <div className="reviewTop"><b>이 영화에 관해 물어보세요</b><button disabled={busy} onClick={()=>save([])}>기록 지우기</button></div>
   <label><input type="checkbox" disabled={busy} checked={spoilers} onChange={e=>{allow(e.target.checked);history(read(e.target.checked));set('')}}/> 사건과 결말까지 검색 허용 · 스포일러 주의</label>
- <p>{spoilers?'줄거리에서 근거를 찾습니다. 결말이 포함될 수 있어요.':'보호 모드 · 영화 정보와 검수한 배경 소개만 보여 드려요. 리뷰는 답변에 쓰지 않아요.'} 작품과 보호 모드별로 이 브라우저에 대화가 저장됩니다.</p>
+ <p>{spoilers?'줄거리에서 근거를 찾습니다. 결말이 포함될 수 있어요.':'보호 모드 · 영화 정보와 검수한 인물·배경만 소개해요. 리뷰는 답변에 쓰지 않아요.'} 작품과 보호 모드별로 이 브라우저에 대화가 저장됩니다.</p>
  <div className="chatlog" ref={log} aria-live="polite">{turns.map((t,i)=><article key={i}>
  <div className="bubble">{t.q}</div><p>{t.answer}</p>
  {t.cards?.map(c=><button className="rec" key={c.imdb_id} onClick={()=>open(c)}><ImageFilm id={c.imdb_id}/><span><b>{c.ko||c.title} · {c.year}</b><br/>{c.reason}<br/>이 작품으로 대화하기 ↗</span></button>)}
- {t.evidence?.length&&<details><summary>검색 근거 보기</summary>{t.evidence.map((s,j)=><p key={j}>{s}</p>)}</details>}
+ {t.evidence?.length&&<details><summary>검색 근거 보기 · {t.evidence.length}개 항목</summary>{t.evidence.map((s,j)=><p key={j}>{s}</p>)}</details>}
  </article>)}</div>
- {busy&&<p role="status">영화 자료에서 근거를 찾고 있어요…</p>}<div className="chips">{['줄거리를 알려줘','다른 감독의 비슷한 영화는?','감독은 누구야?',turns.some(t=>t.cards)?'다른 영화 추천':'비슷한 영화 추천',spoilers?'결말은 어떻게 돼?':'장르는?'].map(x=><button key={x} disabled={busy} onClick={()=>ask(x)}>{x}</button>)}</div>
+ {busy&&<p role="status">영화 자료에서 근거를 찾고 있어요…</p>}<div className="chips">{['등장인물은 누구야?','출연진은 누구야?','줄거리를 알려줘',...(film.imdb_id==='tt1375666'?['코브와 아서는 무슨 사이야?']:[]),'제작비와 평점은?','다른 감독의 비슷한 영화는?','감독은 누구야?',turns.some(t=>t.cards)?'다른 영화 추천':'비슷한 영화 추천',spoilers?'결말은 어떻게 돼?':'장르는?'].map(x=><button key={x} disabled={busy} onClick={()=>ask(x)}>{x}</button>)}</div>
  {spoilers&&legacy().length>0&&<details><summary>이전 버전 대화 · 스포일러 및 잘못된 추천 포함 가능</summary>{legacy().map((t,i)=><article key={i}><b>{t.q}</b><p>{t.answer}</p></article>)}</details>}
  <form onSubmit={e=>{e.preventDefault();ask(q)}}><input aria-label="영화 질문" placeholder="영화에 대해 질문하기" maxLength={300} disabled={busy} value={q} onChange={e=>set(e.target.value)}/><button className="primary" disabled={!q.trim()||busy}>{busy?'검색 중…':'질문하기'}</button></form>
  </section>

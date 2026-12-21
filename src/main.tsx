@@ -39,13 +39,14 @@ function Lab(){
  <p>리뷰 검사에서는 같은 문장에 앞뒤 문맥을 붙이고, 해당 영화의 공개 소개와 전체 줄거리를 검색해 비교한다. 현재 수치는 기존 과제의 저장된 점수로 계산한 예비 결과다.</p>
  </main>
 }
+const demo=new URLSearchParams(location.search).get('demo')
 function App(){
  const [page,go]=useState('탐색'),[q,query]=useState(''),[m,select]=useState(featured[0])
  const [ids,save]=useState<string[]>(()=>JSON.parse(localStorage.getItem('cv-list')||'[]'))
  const [tab,view]=useState(0)
  const [info,metadata]=useState<{titles:Record<string,string[]>,koCounts?:Record<string,number>,counts:Record<string,number>,intro:Record<string,string>}>({titles:{},counts:{},intro:{}})
  React.useEffect(()=>{if(online)fetch('/api/info').then(r=>r.json()).then(metadata).catch(()=>{})},[])
- const name=(x:Movie)=>info.titles[x.imdb_id]?.[0]||title(x)
+ const name=(x:Movie)=>info.titles[x.imdb_id]?.[0]||(x as Movie & {ko?:string}).ko||title(x)
  const [seen,mark]=useState<string[]>(()=>JSON.parse(localStorage.getItem('cv-seen')||'[]'))
  const dialog=useRef<HTMLDialogElement>(null)
  const toggle=(movie:Movie)=>{const id=movie.imdb_id;localStorage.setItem('cv-film-'+id,JSON.stringify(movie));const next=ids.includes(id)?ids.filter(i=>i!==id):[...ids,id];save(next);localStorage.setItem('cv-list',JSON.stringify(next))}
@@ -57,11 +58,19 @@ function App(){
   results([])
   if(!online||!q.trim()||page!=='탐색')return
   const ctrl=new AbortController()
-  const timer=setTimeout(()=>fetch('/api/search?q='+encodeURIComponent(q),{signal:ctrl.signal}).then(r=>r.json()).then(results).catch(()=>{}),250)
+  const timer=setTimeout(()=>fetch('/api/search?q='+encodeURIComponent(q),{signal:ctrl.signal}).then(r=>r.json()).then(items=>{if(!ctrl.signal.aborted)results(items)}).catch(()=>{}),250)
   return ()=>{ctrl.abort();clearTimeout(timer)}
  },[q,page])
  const saved:Movie[]=page==='내 영화'?collection.filter(i=>!movies.some(f=>f.imdb_id===i)).map(i=>JSON.parse(localStorage.getItem('cv-film-'+i)||'null')).filter(Boolean):[]
  const list=movies.concat(saved).filter(f=>page==='내 영화'?collection.includes(f.imdb_id):norm([...(info.titles[f.imdb_id]||[]),f.title,f.year,f.imdb_id,...(picks[featured.indexOf(f)]||[])].join(' ')).includes(norm(q))).concat(extra.filter(a=>!movies.some(b=>b.imdb_id===a.imdb_id)))
+ const demos=[['reviews','06  리뷰'],['ko','07  한국어 검사'],['rag','08  RAG 근거'],['chat','09  영화 대화'],['lab','14  LAB']]
+ if(demos.some(([key])=>key===demo))return <div className="present">
+ <nav aria-label="시연 화면"><a href="/">CineVeil</a>{demos.map(([key,label])=><a key={key} href={'?demo='+key} aria-current={key===demo?'page':undefined}>{label}</a>)}</nav>
+ {demo==='lab'?<Lab/>:<main className="lab"><h2>{name(m)} · {m.year}</h2>
+ {demo==='reviews'?(info.counts[m.imdb_id]?<Feed ko={info.koCounts?.[m.imdb_id]||0} id={m.imdb_id} count={info.counts[m.imdb_id]}/>:<p>리뷰를 불러오는 중입니다.</p>):
+ demo==='chat'?<Assistant key={m.imdb_id} film={m} open={f=>select(f)}/>:
+ <Review key={demo} compact id={m.imdb_id} initial={demo==='ko'?'연기가 정말 좋았다. 마지막에 주인공이 죽는다. 음악도 마음에 들었다.':'코브는 팽이를 돌리고 아이들을 만나러 간다. 마지막에 주인공이 죽는다.'}/>}</main>}
+ </div>
  return <><header><button className="logo" onClick={()=>{go('탐색');query('')}}>Cine<span>Veil</span><small>06</small></button><nav>{['탐색','내 영화',...(online?['리뷰 검사']:[]),'LAB'].map(t=><button key={t} aria-pressed={t===page} onClick={()=>go(t)}>{t==='LAB'&&<FlaskConical size={16}/>}{t}</button>)}</nav></header>
  {page==='리뷰 검사'?<main className='lab'><Review/></main>:page==='LAB'?<Lab/>:<>
  {page==='탐색'&&<div className="hero"><ImageFilm wide id={featured[0].imdb_id}/><div className="copy"><small>CINEVEIL　 /　 FEATURED FILM</small><h1>인셉션</h1><p>INCEPTION　 ·　 2010</p>

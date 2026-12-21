@@ -16,7 +16,7 @@ async function inferCloud(path,options){
   if(!/^event: *complete/m.test(block))continue
   const line=block.match(/^data: *(.*)$/m)
   const [result]=JSON.parse(line[1])
-  if(!result||(!result.sentences&&!result.answer&&!result.error))throw Error('Unexpected response')
+  if(!result||(!result.results&&!result.sentences&&!result.answer&&!result.error))throw Error('Unexpected response')
   return new Response(JSON.stringify(result),{headers:{'Content-Type':'application/json'}})
  }
  throw Error('No inference result')
@@ -49,7 +49,17 @@ window.fetch=async function(input,options={}){
  if(url.pathname==='/api/lab')return send(lab)
  if(url.pathname==='/api/reviews')return send(args.get('lang')==='ko'?data.koFeed[args.get('id')]?.[args.get('i')]||[]:reviews[args.get('id')+'-'+args.get('i')]||[])
  if(url.pathname==='/api/search'){
-  const key=normalize(args.get('q')||'')
+  const query=(args.get('q')||'').trim().slice(0,80)
+  if(cloud&&query){
+   try{
+    const res=await inferCloud('/api/search',{body:JSON.stringify({q:query})})
+    if(res.ok){
+     const {results}=await res.json()
+     if(Array.isArray(results))return send(results)
+    }
+   }catch{liveStatus('전체 검색 연결 지연 · 저장된 작품에서 검색합니다.')}
+  }
+  const key=normalize(query)
   return send(rows.filter(m=>[m.title,m.ko,m.year,m.imdb_id,...(info.titles[m.imdb_id]||[])].some(v=>normalize(v).includes(key))).slice(0,40))
  }
  const {id,q,spoilers,skip=[]}=JSON.parse(options.body)

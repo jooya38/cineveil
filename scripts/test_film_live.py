@@ -1,0 +1,55 @@
+"""Verify deployed CineVeil, using a clean browser context and no local services."""
+from playwright.sync_api import sync_playwright
+import sys
+sys.stdout.reconfigure(encoding='utf-8')
+base='https://cineveil-lab.vercel.app/'
+with sync_playwright() as pw:
+    browser=pw.chromium.launch(channel='msedge',headless=True)
+    page=browser.new_page(service_workers='block',viewport={'width':1280,'height':850})
+    page.set_default_timeout(100000)
+    calls=[]
+    page.on('response',lambda r:calls.append((r.request.method,r.status)) if '.hf.space/gradio_api/call/cineveil' in r.url else None)
+    page.goto(base+'?demo=chat',wait_until='domcontentloaded')
+    def ask(question,expected,forbid=''):
+        n=page.locator('.chatlog article').count()
+        calls.clear()
+        field=page.get_by_label('영화 질문')
+        field.fill(question)
+        field.press('Enter')
+        item=page.locator('.chatlog article').nth(n)
+        item.wait_for()
+        result=item.locator('p').first.inner_text()
+        print(question,result[:105],calls,flush=True)
+        assert ('POST',200) in calls and ('GET',200) in calls
+        assert expected in result and not (forbid and forbid in item.text_content())
+        return item
+    ask('등장인물은 누구야?','코브','Leonardo')
+    ask('출연진은 누구야?','Leonardo')
+    page.locator('.chatlog').screenshot(path='.local/verified-dialog.png')
+    ask('등장인물은 누구야?','코브')
+    ask('첫 번째 인물은 누구야?','코브')
+    ask('코브는 어떤 사람이야?','추출자')
+    ask('그는 무슨 역할이야?','코브')
+    ask('코브와 아서는 무슨 사이야?','동료')
+    ask('출연진은 누구야?','Leonardo')
+    ask('제작비와 평점은?','8.37')
+    ask('줄거리를 알려줘','공유','의뢰')
+    ask('감독의 고향은 어디야?','근거')
+    ask('결말은 어떻게 돼?','보호')
+    page.locator('.ask input[type=checkbox]').check()
+    ask('스포 없이 줄거리를 알려줘','공유','의뢰')
+    ask('줄거리를 자세히 알려줘','의뢰')
+    ask('팽이를 왜 돌려?','현실')
+    ask('코브가 달에 가서 만난 외계인의 이름은?','근거')
+    page.goto(base,wait_until='domcontentloaded')
+    calls.clear()
+    page.locator('input[type=search]').fill('tt0114709')
+    page.locator('.row').first.wait_for()
+    print('Search:',page.locator('.row').first.inner_text(),flush=True)
+    page.wait_for_timeout(1800)
+    assert ('POST',200) in calls and ('GET',200) in calls
+    page.locator('.row').first.click()
+    page.get_by_role('button',name='영화 대화',exact=True).click()
+    ask('등장인물은 누구야?','우디','코브')
+    ask('우디랑 버즈는 무슨 사이야?','장난감')
+    browser.close()

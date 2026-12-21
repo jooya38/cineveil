@@ -2,13 +2,13 @@ import {useState} from 'react'
 import {Eye,EyeOff} from 'lucide-react'
 
 type Sentence={mixed?:number|null,reaction?:boolean,rule?:string,adapted:number|null,boost:number,reason:string,reference:boolean,hit?:{expanded:boolean,lexical:number,quote:string,similarity:number,public:number|null,position:number},text:string,score:number,context:number,truncated:boolean,contextTruncated:boolean}
-export default function Review({compact=false,id}:{compact?:boolean,id?:string}){
+export default function Review({compact=false,id,initial=''}:{compact?:boolean,id?:string,initial?:string}){
  const [film,pick]=useState(id||'tt1375666'),[hybrid,combine]=useState(true)
  const [tuned,adapt]=useState('auto')
  const base=(r:Sentence)=>tuned==='auto'?(r.mixed??r.score):tuned==='en'?(r.adapted??r.score):r.score
  const value=(r:Sentence)=>Math.min(1,base(r)+(hybrid?r.boost:0))
  const [engine,device]=useState('')
- const [text,set]=useState(''),[rows,update]=useState<Sentence[]>([])
+ const [text,set]=useState(initial),[rows,update]=useState<Sentence[]>([])
  const [busy,wait]=useState(false),[error,warn]=useState(''),[threshold,choose]=useState(40)
  const [open,reveal]=useState<number[]>([])
  function edit(value:string){set(value);update([]);reveal([]);warn('')}

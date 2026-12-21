@@ -45,6 +45,9 @@ def review_request(gpu,task,d):
 def validate(raw):
     if not isinstance(raw,str) or len(raw)>12000:raise ValueError('Invalid request')
     d=json.loads(raw)
+    if isinstance(d,dict) and d.get('task')=='search':
+        if not isinstance(d.get('q'),str) or not 1<=len(d['q'].strip())<=80:raise ValueError('Invalid title')
+        return 'search',dict(q=d['q'].strip())
     if not isinstance(d,dict) or d.get('task') not in ('analyze','ask'):raise ValueError('Invalid task')
     mid=d.get('id')
     if not isinstance(mid,str) or not re.fullmatch('tt[0-9]{7,10}',mid):raise ValueError('Invalid movie')
@@ -82,6 +85,9 @@ if __name__=='__main__':
                 return verified_passage(mid,t,connect)
     def request(raw):
         task,d=validate(raw)
+        if task=='search':
+            from korean import search
+            with connect() as db:return dict(results=search(db,d['q']))
         if task=='ask':return reply(d,connect,model,chat,scene_runner=checked_scene)
         return review_request(infer,task,d)
     app=interface(request)

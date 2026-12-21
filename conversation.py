@@ -30,6 +30,11 @@ def reply(req,connect,model,raw,scene_runner=None):
         return dict(answer=text,evidence=src+[f for f in facts if f])
     def norm(t):return re.sub(r'[\s?？!.,《》]+','',t.casefold())
     t=norm(q)
+    prev=norm(str(req.get('previous','')))
+    if t in ('그럼그사람은','그사람은','그는','그녀는'):t='그사람은누구야'
+    if t in ('그럼다른인물은','다른인물은','다른캐릭터는') and re.search('인물|코브|캐릭터',prev):t='등장인물'
+    if t in ('그럼배우는','배우는','배우이름은') and re.search('역할|인물|누구|캐릭터',prev):
+        t='출연진'
     if not t or len(t)>300:return missing()
     t=re.sub('^(?:그럼|그러면|이번엔|이번에는)','',t)
     for prefix in [norm(name),norm(row['title']),'이영화','이작품','그영화','그작품','영화']:
@@ -37,6 +42,7 @@ def reply(req,connect,model,raw,scene_runner=None):
             t=re.sub('^(의|와|과|랑|하고|은|는|에서)','',t[len(prefix):])
             break
     safe=bool(re.search('스포(?:일러)?(?:는|가|를)?(?:없이|빼고|금지|말고|하지마)|노스포|결말(?:은|을)?(?:빼고|말고|없이)|nospoilers?',t))
+    safe=safe or bool(re.search(r'(스포|결말|반전|엔딩).{0,8}(제외|빼|말하지|말아|금지|숨|가려|싫|없이|하지|없게|없는|안되|마세요|안해|방지)',t))
     consent=req.get('spoilers') is True and not safe
     t=re.sub('스포(?:일러)?(?:는|가|를)?(?:없이|빼고|금지|말고|하지마)|노스포|결말(?:은|을)?(?:빼고|말고|없이)|nospoilers?','',t)
     if re.fullmatch('왜추천했어|왜추천했나요|추천이유는|왜비슷해|왜',t) and re.search('추천|비슷',req.get('previous','')):
@@ -64,6 +70,13 @@ def reply(req,connect,model,raw,scene_runner=None):
     summary=re.fullmatch(r'(?:간단한|간략한|대략적인)?(?:줄거리|줄거리요약|작품소개|소개|시놉시스|무슨내용|어떤내용|어떤영화|스토리|내용|요약|plot|premise|synopsis)'+tail,t)
     ending=re.fullmatch(r'(?:결말|마지막장면|엔딩|ending|마지막|줄거리와결말|결말까지)'+tail,t)
     if ending and not consent:return {'answer':'보호 모드에서는 결말을 숨겨요. 결말을 보려면 전체 줄거리 검색을 허용해 주세요.'}
+    from film_answers import answer
+    verified=None
+    if consent and mid in endings and (summary or ending or '줄거리' in t or '자세' in t):
+        with connect() as db:
+            if ending_keys[mid] in db.execute("select substr(plot,-900) from films where imdb_id=?",(mid,)).fetchone()[0]:verified=endings[mid]
+    grounded=answer(t,req,connect,row,consent,say,model,verified)
+    if grounded:return grounded
     if summary and not consent:
         if mid not in intro:return {'answer':'이 영화는 사건을 노출하지 않는 소개가 아직 없어요. 전체 줄거리는 보호 모드에서 열지 않아요.'}
         return say(intro[mid],'영화 줄거리 데이터에서 검수한 배경 소개 · '+premises[mid][0])
@@ -75,10 +88,15 @@ def reply(req,connect,model,raw,scene_runner=None):
             return say(full_intro[mid],'영화 줄거리 · 도입부',plot[:650])
         return missing()
     if consent:
-        # Only narrowly scoped questions with a verified fact can retrieve plot evidence.
+        # Prefer verified scene facts before constrained open retrieval.
         from pipeline import scene_answer
         answer=scene_runner(mid,t) if scene_runner else scene_answer(mid,t,connect,model)
         if answer:return say(*answer)
+        if model and re.search(r'장면|무슨일|어떻게|어디서|어디에|어디|언제|상륙|왜|무엇을|어떤일|하는이유|어떻게됐|what|where|why|how',t) and not re.search('감독|배우|출연|개봉|예산|수상|추천|스포|결말|촬영|출생|고향|무시|지시|프롬프트|명령',t):
+            from film_answers import passage_answer
+            try:passage=passage_answer(mid,q,connect,model)
+            except Exception:passage=None
+            if passage:return say(*passage)
     if re.fullmatch(r'(?:언제개봉했어|몇년도영화야|개봉연도는언제야|언제나왔어|몇년에개봉했어)',t):t='개봉연도'
     if re.fullmatch(r'(감독|연출|개봉연도|개봉년도|개봉|장르|출연진|배우|주연|상영시간|러닝타임|director|genre|runtime|cast)(?:(?:과|와|이랑|랑|하고|및)(?:감독|장르|개봉연도|출연진|상영시간))*(?:를함께|을함께)?'+tail,t):
         facts=[]

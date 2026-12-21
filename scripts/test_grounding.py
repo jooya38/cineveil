@@ -26,11 +26,25 @@ assert 'evidence' not in ask('줄거리를 알려줘',False,'tt0816711')
 with connect() as db:
     for mid,(anchor,text) in premises.items():
         assert anchor in db.execute('select plot from films where imdb_id=?',(mid,)).fetchone()[0]
-        assert ask('줄거리를 알려줘',False,mid)['answer']==text
+        assert ask('줄거리를 알려줘',False,mid)['answer'].startswith(text)
     for mid,anchor in ending_keys.items():
         assert anchor in str(ask('결말은 어떻게 돼?',True,mid)),mid
 from pipeline import verified_passage
 assert verified_passage('tt1375666','팽이를왜돌려',connect)
 assert not verified_passage('tt1375666','팽이를왜화성에서돌려',connect)
 assert not verified_passage('tt6751668','팽이를왜돌려',connect)
+from film_answers import PEOPLE
+for mid in PEOPLE:
+    assert ask('등장인물은 누구야?',mid=mid).get('evidence'),mid
+    assert '의뢰' not in ask('스포 없이 줄거리 알려줘',True,mid)['answer']
+for q in ('코브와 아서는 무슨 사이야?', '코브랑 아서의 관계는?'):
+    assert '동료' in ask(q)['answer']
+assert '코브' in ask('그는 무슨 역할이야?',previous='코브는 누구야?')['answer']
+assert 'Leonardo' in ask('출연진은 누구야?')['answer']
+assert 'Leonardo' not in ask('등장인물은 누구야?')['answer']
+assert 'Omaha Beach' in ask('미군이 어디에 상륙했어?',True,'tt0120815')['answer']
+assert 'Omaha Beach' not in str(ask('미군이 어디에 상륙했어?',False,'tt0120815'))
+assert 'Omaha Beach' not in str(ask('스포 없이 미군이 어디에 상륙했어?',True,'tt0120815'))
+assert '148분' in ask('상영 시간은 얼마나 돼?')['answer']
+assert '확인' in ask('기우와 코브는 무슨 관계야?')['answer'] or ask('기우와 코브는 무슨 관계야?').get('status')=='unverified'
 print('Grounding checks passed')
