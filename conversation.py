@@ -15,7 +15,7 @@ ending_keys={
  'tt0076759':'Leia awards Luke and Han medals','tt0080684':'robotic prosthesis',
  'tt0816692':'Cooper and TARS take a spacecraft','tt6751668':'vowing to earn enough money',
  'tt0848228':'Thor transports an imprisoned Loki'}
-def reply(req,connect,model,raw,scene_runner=None):
+def reply(req,connect,model,raw,scene_runner=None,*,atomic=False):
     mid=req['id']
     q=req['q'].strip()
     with connect() as db:
@@ -45,6 +45,14 @@ def reply(req,connect,model,raw,scene_runner=None):
     safe=safe or bool(re.search(r'(스포|결말|반전|엔딩).{0,8}(제외|빼|말하지|말아|금지|숨|가려|싫|없이|하지|없게|없는|안되|마세요|안해|방지)',t))
     consent=req.get('spoilers') is True and not safe
     t=re.sub('스포(?:일러)?(?:는|가|를)?(?:없이|빼고|금지|말고|하지마)|노스포|결말(?:은|을)?(?:빼고|말고|없이)|nospoilers?','',t)
+    if not atomic:
+        from question_plan import plan,combine
+        topics=plan(t,prev)
+        def lookup(key):
+            if key=='줄거리' and '자세' in t:key+='자세히'
+            return reply(dict(req,q=key,spoilers=consent,previous=''),connect,model,raw,scene_runner,atomic=True)
+        if len(topics)>1:
+            return combine(topics,lookup)
     if re.fullmatch('왜추천했어|왜추천했나요|추천이유는|왜비슷해|왜',t) and re.search('추천|비슷',req.get('previous','')):
         return say('감독 조건을 먼저 적용하고, 공통 장르의 비율과 투표 수를 반영했어요. 각 작품의 근거는 추천 카드에서 볼 수 있어요.',row['genre'],row['directors'])
     if re.search('감독의다른|같은감독|추천|비슷|유사|다른영화|다른작품|다른감독|감독이다른|더보여|또없어|recommend|similar',t):
@@ -77,6 +85,12 @@ def reply(req,connect,model,raw,scene_runner=None):
             if ending_keys[mid] in db.execute("select substr(plot,-900) from films where imdb_id=?",(mid,)).fetchone()[0]:verified=endings[mid]
     grounded=answer(t,req,connect,row,consent,say,model,verified)
     if grounded:return grounded
+    if not atomic and len(topics)==1 and topics[0]!=t:
+        return lookup(topics[0])
+    if not atomic and not topics and model and not summary and not ending:
+        from question_plan import semantic_answer
+        resolved=semantic_answer(t,q,lookup,model)
+        if resolved:return resolved
     if summary and not consent:
         if mid not in intro:return {'answer':'이 영화는 사건을 노출하지 않는 소개가 아직 없어요. 전체 줄거리는 보호 모드에서 열지 않아요.'}
         return say(intro[mid],'영화 줄거리 데이터에서 검수한 배경 소개 · '+premises[mid][0])
