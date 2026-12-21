@@ -8,6 +8,7 @@ def get(repo,dest,files,token=False):
 core=['config.json','tokenizer.json','tokenizer_config.json','model.safetensors']
 if sys.argv[1]=='public':
     get('Qwen/Qwen3-0.6B','qwen',core+['generation_config.json'])
+    get('intfloat/multilingual-e5-small','intent',core+['special_tokens_map.json'])
     get('sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2','encoder',core+['special_tokens_map.json'])
     csv=hf_hub_download('NiklasAbraham/MoviePlotEmbeddingsDataset','final_dataset.csv',repo_type='dataset',revision='3300dbea0b3c5891c48eb7c468116c1062ccb8a9',token=False)
     subprocess.run([sys.executable,'scripts/catalog.py',csv],check=True)

@@ -18,6 +18,7 @@ def prepare():
             local_dir=root/'xlmr_spoiler' if '/' not in filename and filename not in ('ko.json','adapted_head.safetensors') else root)
     base=['config.json','tokenizer.json','tokenizer_config.json','model.safetensors']
     for repo,revision,folder,extra in [
+        ('intfloat/multilingual-e5-small','614241f622f53c4eeff9890bdc4f31cfecc418b3','intent',['special_tokens_map.json']),
         ('Qwen/Qwen3-0.6B','c1899de289a04d12100db370d81485cdf75e47ca','qwen',['generation_config.json']),
         ('sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2','e8f8c211226b894fcb81acc59f3b34ba3efd5f42','encoder',['special_tokens_map.json'])]:
         for f in base+extra:hf_hub_download(repo,f,revision=revision,local_dir=root/folder,token=False)

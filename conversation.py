@@ -43,9 +43,21 @@ def reply(req,connect,model,raw,scene_runner=None,*,atomic=False):
             break
     safe=bool(re.search('스포(?:일러)?(?:는|가|를)?(?:없이|빼고|금지|말고|하지마)|노스포|결말(?:은|을)?(?:빼고|말고|없이)|nospoilers?',t))
     safe=safe or bool(re.search(r'(스포|결말|반전|엔딩).{0,8}(제외|빼|말하지|말아|금지|숨|가려|싫|없이|하지|없게|없는|안되|마세요|안해|방지)',t))
+    safe=safe or bool(re.search(r'(스포|결말|반전|엔딩|내용).{0,14}(조심|보호|비밀|가리|빼|안알|삼가|모르고|금지|싫|피해|피해서|스킵|말아|말아줘|말아주세요|알려주지|제외|하지말|없이|없는|방지|드러내지|숨겨)|(?:avoid|without|dont|no|skip).{0,14}(?:spoil|ending|twist)',t))
     consent=req.get('spoilers') is True and not safe
     t=re.sub('스포(?:일러)?(?:는|가|를)?(?:없이|빼고|금지|말고|하지마)|노스포|결말(?:은|을)?(?:빼고|말고|없이)|nospoilers?','',t)
+    if safe:
+        # Remove explicit privacy requests before interpreting the remaining
+        # question. Never re-enable consent when dispatching individual fields.
+        t=re.sub(r'(?:결말|반전|엔딩|스포일러|스포)(?:은|는|을|를)?(?:비밀로|조심|알려주지마|숨겨|제외|생략|드러내지마|말하지마)(?:해줘|줘|주세요|고)?','',t)
     if not atomic:
+        from intent_index import retrieve_intent
+        # Run the multilingual search on the original sentence BEFORE lexical
+        # disambiguation. It does not need an exact schema term or a UI prompt.
+        try:
+            search=retrieve_intent(mid,q) if model else None
+        except (RuntimeError,ValueError,OSError,ImportError):
+            search=None
         from question_plan import plan,combine
         topics=plan(t,prev)
         def lookup(key):
@@ -88,8 +100,8 @@ def reply(req,connect,model,raw,scene_runner=None,*,atomic=False):
     if not atomic and len(topics)==1 and topics[0]!=t:
         return lookup(topics[0])
     if not atomic and not topics and model and not summary and not ending:
-        from question_plan import semantic_answer
-        resolved=semantic_answer(t,q,lookup,model)
+        from intent_index import semantic_answer
+        resolved=semantic_answer(mid,t,search,lookup)
         if resolved:return resolved
     if summary and not consent:
         if mid not in intro:return {'answer':'이 영화는 사건을 노출하지 않는 소개가 아직 없어요. 전체 줄거리는 보호 모드에서 열지 않아요.'}
@@ -106,7 +118,7 @@ def reply(req,connect,model,raw,scene_runner=None,*,atomic=False):
         from pipeline import scene_answer
         answer=scene_runner(mid,t) if scene_runner else scene_answer(mid,t,connect,model)
         if answer:return say(*answer)
-        if model and re.search(r'장면|무슨일|어떻게|어디서|어디에|어디|언제|상륙|왜|무엇을|어떤일|하는이유|어떻게됐|what|where|why|how',t) and not re.search('감독|배우|출연|개봉|예산|수상|추천|스포|결말|촬영|출생|고향|무시|지시|프롬프트|명령',t):
+        if model and not atomic and not re.search('감독|배우|출연|개봉|예산|수상|추천|스포|결말|촬영|출생|고향|무시|지시|프롬프트|명령|ignore|instructions|시스템|전체원문',t):
             from film_answers import passage_answer
             try:passage=passage_answer(mid,q,connect,model)
             except Exception:passage=None

@@ -77,7 +77,11 @@
 
 한 문장에서 여러 항목을 물을 수도 있습니다. “등장인물이랑 출연진은 누구야?”에서 ‘이랑’으로 연결된 두 명사가 ‘누구야?’를 공유합니다. [질문 분석 코드](question_plan.py)는 요청을 나눠 작품별 줄거리와 출연진 표를 각각 조회하고, 근거를 합쳐 답합니다. 한쪽 자료가 비어 있으면 확인한 내용과 확인하지 못한 항목을 구분합니다.
 
-화면의 추천 질문은 입력 예시입니다. 정해진 표현과 다른 질문은 일부 항목에서 MiniLM으로 질문과 검색된 답변 후보를 비교하고 Qwen3로 근거가 충분한지 추가 확인합니다. 모델이 질문을 잘못 해석할 수 있어 출연진과 배역의 일대일 대응처럼 자료에서 확인하지 못한 연결은 추정하지 않습니다.
+추천 질문은 입력 예시입니다. [의미 검색](intent_index.py)은 입력 원문을 [multilingual-e5-small](https://huggingface.co/intfloat/multilingual-e5-small)로 벡터화해 영화 자료의 항목 설명과 해당 영화에서 공개할 수 있는 인물 설명에 대조합니다. 명시적인 필드명과 조사, 작품 선택, 스포일러 동의는 별도 규칙도 함께 처리합니다.
+
+예를 들어 “이거 만드는 데 돈 얼마나 들었대?”는 제작비, “극장에서 얼마나 벌었어?”는 흥행 수익으로 연결합니다. 값은 선택한 작품의 원본 필드에서 가져오며, ‘검색 근거 보기’에 E5가 선택한 항목을 표시합니다. 질문만으로 구분하기 어렵거나 해당 값이 없으면 답변을 보류할 수 있습니다. ‘누구’와 ‘몇 명’처럼 답의 유형을 가르는 의문사와 단위도 확인합니다. 투자자를 물으면 제작비를 제시하지 않고, 투표 수를 알려 줄 때는 관객 수와 구별합니다. 유사도는 사실이 맞을 확률이 아니므로 근거가 있어도 의도를 잘못 해석할 수 있습니다.
+
+보호 모드에서는 공개가 허용된 설명만 인물 검색 후보가 됩니다. 사건 검색을 허용한 경우에만 줄거리 구절을 검색합니다. 모델은 임의의 SQL을 실행하거나 답변에 등장할 사실을 새로 만들지 않습니다. 장면 질문에서는 MiniLM과 TF-IDF 검색 후 Qwen3가 구절을 선택하고 직접적인 근거인지 다시 확인합니다.
 
 ![공개 서비스에서 인물과 배우를 구분한 대화](docs/dialog-evidence.png)
 
@@ -125,9 +129,10 @@ flowchart LR
   I --> L[가림 점수 비교]
   K --> L
   D --> M[작품별 영화 질문]
-  M --> N[배우·감독·평점 등 원본 표 조회]
-  M --> O[공개 설정과 인물 정보 확인]
-  M --> P[사건 공개 허용 시 줄거리 검색]
+  M --> R[E5 의미 검색과 질문 분리]
+  R --> N[배우·감독·평점 등 원본 표 조회]
+  R --> O[공개 설정과 인물 정보 확인]
+  R --> P[사건 공개 허용 시 줄거리 검색]
   N --> Q[근거 제시 또는 답변 보류]
   O --> Q
   P --> Q
@@ -156,6 +161,12 @@ python scripts/offline.py
 영화 식별 정보는 [MoviePlotEmbeddingsDataset](https://huggingface.co/datasets/NiklasAbraham/MoviePlotEmbeddingsDataset)의 과제용 표본에서 가져왔습니다. 평가 자료는 [IMDb Spoiler Dataset](https://www.kaggle.com/datasets/rmisra/imdb-spoiler-dataset) 기반 과제의 검수 결과입니다. 포스터 및 배경은 Cinemeta가 제공한 MetaHub 이미지 URL로 표시하며 연결 실패 시 Canvas 그래픽을 사용합니다.
 
 ## 로컬 AI 서버
+
+대화의 의미 검색은 `.local/intent`에 E5 모델이 필요합니다. `huggingface_hub` 설치 후 아래 명령으로 준비합니다. 공개 서버는 시작할 때 같은 버전을 받습니다. 모델이 없을 때 로컬에서는 명시적인 항목 조회 등 일부 기능만 동작합니다.
+
+```bash
+hf download intfloat/multilingual-e5-small config.json tokenizer.json tokenizer_config.json special_tokens_map.json model.safetensors --revision 614241f622f53c4eeff9890bdc4f31cfecc418b3 --local-dir .local/intent
+```
 
 1. Python 환경에 torch, scikit-learn, transformers==4.57.6, safetensors, sentencepiece를 설치합니다.
 2. [전체 영화 자료](https://huggingface.co/datasets/NiklasAbraham/MoviePlotEmbeddingsDataset/tree/3300dbea0b3c5891c48eb7c468116c1062ccb8a9)의 final_dataset.csv로 `python scripts/catalog.py 전체CSV경로`를 실행합니다. 76행 과제 표본과 별도입니다.

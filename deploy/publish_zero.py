@@ -35,7 +35,7 @@ if '--code' not in sys.argv:
 print('Private model:',repo)
 if '--code' not in sys.argv:
     raise SystemExit('Set CINEVEIL_MODEL_READ to a fine-grained read token for this model only at https://huggingface.co/spaces/'+space+'/settings then rerun with --code')
-files={f:f for f in ['server.py','pipeline.py','retrieval.py','conversation.py','film_answers.py','question_plan.py','korean.py','scripts/catalog.py','src/media.json','src/data.json']}
+files={f:f for f in ['server.py','pipeline.py','retrieval.py','conversation.py','film_answers.py','question_plan.py','intent_index.py','korean.py','scripts/catalog.py','src/media.json','src/data.json']}
 files.update({'app.py':'deploy/space_app.py','requirements.txt':'deploy/zero-requirements.txt','README.md':'deploy/ZERO.md'})
 upload(space,'space',files)
 print('Check build at https://huggingface.co/spaces/'+space)

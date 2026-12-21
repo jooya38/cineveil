@@ -43,10 +43,23 @@ with sync_playwright() as pw:
     ask('출연진은 누구야?','Leonardo')
     ask('제작비와 평점은?','8.37')
     ask('줄거리를 알려줘','공유','의뢰')
+    # Deliberately outside the deterministic topic grammar. Check actual route, not just a plausible string.
+    for free_text, expected in {"이거 만드는 데 돈 얼마나 들었대?":"160,000,000","상영 끝날 때까지 어느 정도 걸릴지 알고 싶어":"148분","사람들 평가는 몇 점 정도야":"8.37","이거 극장에서 얼마나 벌었어?":"836,848,102","누가 메가폰을 쥐었는지 궁금하네":"Christopher Nolan","How long does it take to watch this?":"148분","이거 몇 분이고 만드는 데 얼마 들었어?":"160,000,000","인물 중 화학 담당이 누구지":"유서프","어떤 사람이 꿈속 공간을 디자인해?":"아리아드네","이 영화는 어디 나라에서 만들었어?":"미국"}.items():
+        turn=ask(free_text,expected)
+        assert 'E5 ·' in turn.text_content(),free_text
+        if '분이고' in free_text:assert '148분' in turn.locator('p').first.inner_text()
     ask('감독의 고향은 어디야?','근거')
+    ask('이 영화를 찍은 곳은 어디야?','근거')
+    ask('감독이 좋아하는 음식은?','근거')
+    ask('이 작품에 돈을 댄 사람은 누구야?','근거','160,000,000')
+    ask('평점 준 사람이 몇 명이야?','38,244표','8.37점')
+    ask('이걸 찍는 데 투입된 자금 규모가 궁금한데','160,000,000')
+    ask('두 시간 안에 다 볼 수 있을까?','148분')
+    ask('영화에 실제로 나온 배우들의 신장은?','근거')
     ask('결말은 어떻게 돼?','보호')
     page.locator('.ask input[type=checkbox]').check()
     ask('스포 없이 줄거리를 알려줘','공유','의뢰')
+    ask('줄거리 알려줘. 결말은 비밀로 해줘','공유','의뢰')
     ask('줄거리를 자세히 알려줘','의뢰')
     ask('팽이를 왜 돌려?','현실')
     ask('코브가 달에 가서 만난 외계인의 이름은?','근거')

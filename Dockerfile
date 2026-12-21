@@ -14,7 +14,7 @@ USER user
 WORKDIR /home/user
 COPY --from=ui /ui/dist ./dist
 COPY src/media.json src/data.json ./src/
-COPY server.py pipeline.py retrieval.py korean.py conversation.py ./
+COPY server.py pipeline.py retrieval.py korean.py conversation.py film_answers.py question_plan.py intent_index.py ./
 COPY scripts/catalog.py ./scripts/catalog.py
 COPY deploy/bootstrap.py ./deploy/bootstrap.py
 RUN python deploy/bootstrap.py public
